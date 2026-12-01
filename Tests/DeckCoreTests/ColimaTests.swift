@@ -1,0 +1,137 @@
+import XCTest
+@testable import DeckCore
+
+final class ColimaTests: XCTestCase {
+    private let home = "/Users/test"
+
+    func testParseProfiles() {
+        let text = #"{"name":"default","status":"Running","arch":"aarch64","cpus":4,"memory":6442450944,"disk":64424509440,"runtime":"docker"}"# + "\n"
+            + #"{"name":"work","status":"Stopped","arch":"aarch64","cpus":2,"memory":2147483648,"disk":107374182400,"runtime":"containerd","address":"192.168.64.3"}"#
+        let profiles = ColimaParser.parseProfiles(text)
+        XCTAssertEqual(profiles.map(\.name), ["default", "work"])
+        XCTAssertTrue(profiles[0].isRunning)
+        XCTAssertEqual(profiles[0].memoryBytes, 6_442_450_944)
+        XCTAssertEqual(profiles[0].title, "Colima")
+        XCTAssertEqual(profiles[0].dockerContext, "colima")
+        XCTAssertEqual(profiles[0].socketPath(home: home), "/Users/test/.colima/default/docker.sock")
+        XCTAssertFalse(profiles[1].isRunning)
+        XCTAssertFalse(profiles[1].hasDockerSocket)
+        XCTAssertEqual(profiles[1].title, "Colima (work)")
+        XCTAssertEqual(profiles[1].dockerContext, "colima-work")
+        XCTAssertEqual(profiles[1].address, "192.168.64.3")
+        XCTAssertTrue(ColimaParser.parseProfiles("").isEmpty)
+        XCTAssertTrue(ColimaParser.parseProfiles("time=... level=fatal msg=\"no instance\"").isEmpty)
+    }
+
+    func testVersion() {
+        XCTAssertEqual(ColimaParser.version("colima version 0.10.3\ngit commit: 00f6c29"), ToolVersion("0.10.3"))
+        XCTAssertNil(ColimaParser.version("nothing here"))
+    }
+
+    func testParseContainersMergesIPv6Ports() throws {
+        let json = #"""
+        [{"Id":"ab8e4bba3a8e7e96539795977c443472419f57bdbe7afc9d663c4983cfdf4429","Names":["/deck-probe"],"Image":"nginx:alpine",
+          "Command":"/docker-entrypoint.sh nginx","Created":1796122650,
+          "Ports":[{"IP":"0.0.0.0","PrivatePort":80,"PublicPort":18080,"Type":"tcp"},{"IP":"::","PrivatePort":80,"PublicPort":18080,"Type":"tcp"},{"PrivatePort":443,"Type":"tcp"}],
+          "Labels":{"com.docker.compose.project":"shop"},"State":"running","Status":"Up 2 minutes"},
+         {"Id":"cd01","Names":[],"Image":"redis","State":"exited","Status":"Exited (0) 1 hour ago"}]
+        """#
+        let list = try ColimaParser.parseContainers(json)
+        XCTAssertEqual(list.count, 2)
+        XCTAssertEqual(list[0].name, "deck-probe")
+        XCTAssertEqual(list[0].state, .running)
+        XCTAssertEqual(list[0].ports.map(\.text), ["443/tcp", "18080:80/tcp"])
+        XCTAssertEqual(list[0].composeProject, "shop")
+        XCTAssertEqual(list[0].shortID, "ab8e4bba3a8e")
+        XCTAssertEqual(list[1].name, "cd01")
+        XCTAssertEqual(list[1].state, .exited)
+        XCTAssertEqual(list[1].state.title, "Stopped")
+        XCTAssertTrue(try ColimaParser.parseContainers("null").isEmpty)
+        XCTAssertThrowsError(try ColimaParser.parseContainers("not json"))
+    }
+
+    func testParseVolumesAndUsage() throws {
+        let json = #"{"Volumes":[{"CreatedAt":"2026-12-01T16:27:30+05:30","Driver":"local","Labels":null,"Mountpoint":"/var/lib/docker/volumes/b/_data","Name":"b"},{"Driver":"local","Name":"a"}],"Warnings":null}"#
+        let volumes = try ColimaParser.parseVolumes(json)
+        XCTAssertEqual(volumes.map(\.name), ["a", "b"])
+        XCTAssertNotNil(volumes[1].createdAt)
+        let usage = ColimaParser.parseVolumeUsage(#"{"Volumes":[{"Name":"a","UsageData":{"Size":-1,"RefCount":-1}},{"Name":"b","UsageData":{"Size":2048,"RefCount":2}}]}"#)
+        XCTAssertNil(usage["a"]?.size)
+        XCTAssertNil(usage["a"]?.usedBy)
+        XCTAssertEqual(usage["b"]?.size, 2048)
+        XCTAssertEqual(usage["b"]?.usedBy, 2)
+    }
+
+    func testParseNetworksPutsBuiltInsFirst() throws {
+        let json = #"[{"Name":"shop_default","Id":"n2","Driver":"bridge","Scope":"local","Internal":false,"IPAM":{"Config":[{"Subnet":"172.18.0.0/16"}]}},{"Name":"bridge","Id":"n1","Driver":"bridge","Scope":"local"},{"Name":"host","Id":"n3","Driver":"host"}]"#
+        let networks = try ColimaParser.parseNetworks(json)
+        XCTAssertEqual(networks.map(\.name), ["bridge", "host", "shop_default"])
+        XCTAssertTrue(networks[0].isBuiltIn)
+        XCTAssertFalse(networks[2].isBuiltIn)
+        XCTAssertEqual(networks[2].subnets, ["172.18.0.0/16"])
+    }
+
+    func testReplyParsingAndErrors() {
+        XCTAssertEqual(DockerAPI.parseReply("{\"message\":\"No such container: x\"}\n404"),
+                       DockerReply(status: 404, body: "{\"message\":\"No such container: x\"}"))
+        XCTAssertEqual(DockerAPI.parseReply("\n204"), DockerReply(status: 204, body: ""))
+        XCTAssertNil(DockerAPI.parseReply("garbage"))
+        XCTAssertEqual(ColimaParser.errorMessage("{\"message\":\"conflict\"}"), "conflict")
+        XCTAssertNil(ColimaParser.errorMessage("plain text"))
+    }
+
+    func testStartArguments() {
+        XCTAssertEqual(ColimaClient.startArguments(profile: "default", settings: nil), ["start", "--profile", "default"])
+        XCTAssertEqual(ColimaClient.startArguments(profile: "work", settings: .init(cpus: 2, memoryGB: 4, diskGB: 30)),
+                       ["start", "--profile", "work", "--vm-type", "vz", "--cpu", "2", "--memory", "4", "--disk", "30"])
+    }
+
+    func testJSONEscape() {
+        XCTAssertEqual(ColimaClient.jsonEscape(#"a"b\c"#), #"a\"b\\c"#)
+    }
+
+    func testRemoveContainerReportsDockerMessage() async throws {
+        let runner = MockRunner()
+        let profile = ColimaProfile(name: "default", status: "Running")
+        let args = DockerAPI.requestArguments(socket: profile.socketPath(home: home), method: "DELETE",
+                                              path: "/containers/web?force=false&v=false", hasBody: false, timeout: 30).joined(separator: " ")
+        runner.responses[args] = CommandResult(exitCode: 0, stdout: "{\"message\":\"cannot remove a running container\"}\n409")
+        let client = ColimaClient(runner: runner, home: home, isExecutable: { _ in true })
+        do {
+            try await client.removeContainer("web", in: profile)
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual((error as? DeckError), .commandFailed("cannot remove a running container"))
+        }
+    }
+
+    func testNotInstalledWithoutBinary() async throws {
+        let client = ColimaClient(runner: MockRunner(), home: home, isExecutable: { _ in false })
+        XCTAssertFalse(client.isInstalled)
+        let profiles = try await client.profiles()
+        XCTAssertTrue(profiles.isEmpty)
+    }
+
+    /// Against the real Colima VM. Only with DECK_REAL_COLIMA=1. Uses `deck-test-colima-*` names.
+    func testLiveVolumeAndNetworkRoundTrip() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["DECK_REAL_COLIMA"] == "1", "Set DECK_REAL_COLIMA=1 to run against Colima")
+        let client = ColimaClient()
+        try XCTSkipUnless(client.isInstalled, "Colima not installed")
+        guard let profile = try await client.profiles().first(where: { $0.isRunning && $0.hasDockerSocket }) else {
+            throw XCTSkip("No running Colima VM")
+        }
+        let volume = "deck-test-colima-vol", network = "deck-test-colima-net"
+        try await client.createVolume(volume, in: profile)
+        try await client.createNetwork(network, in: profile)
+        let volumes = try await client.volumes(profile)
+        let networks = try await client.networks(profile)
+        XCTAssertTrue(volumes.contains { $0.name == volume })
+        XCTAssertTrue(networks.contains { $0.name == network })
+        try await client.removeVolume(volume, in: profile)
+        if let id = networks.first(where: { $0.name == network })?.id { try await client.removeNetwork(id, in: profile) }
+        let after = try await client.volumes(profile)
+        XCTAssertFalse(after.contains { $0.name == volume })
+        let containers = try await client.containers(profile)
+        XCTAssertNotNil(containers)
+    }
+}
