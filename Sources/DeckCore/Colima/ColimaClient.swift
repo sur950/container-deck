@@ -128,17 +128,39 @@ public struct ColimaClient: Sendable {
         }
     }
 
-    /// `colima start`. Settings only apply when the VM is created, or with `--edit` later.
-    public static func startArguments(profile: String, settings: VMSettings?) -> [String] {
+    /// `colima start`. A new VM also gets the type. An existing one only takes the sizes: its type is fixed.
+    public static func startArguments(profile: String, settings: VMSettings?, isNew: Bool = true) -> [String] {
         var args = ["start", "--profile", profile]
         if let settings {
-            args += ["--vm-type", "vz", "--cpu", String(settings.cpus), "--memory", String(settings.memoryGB), "--disk", String(settings.diskGB)]
+            if isNew { args += ["--vm-type", "vz"] }
+            args += ["--cpus", String(settings.cpus), "--memory", String(settings.memoryGB), "--disk", String(settings.diskGB)]
         }
         return args
     }
 
-    public func start(_ profile: String, settings: VMSettings? = nil) async throws {
-        try await colima(Self.startArguments(profile: profile, settings: settings))
+    public func start(_ profile: String, settings: VMSettings? = nil, isNew: Bool = true) async throws {
+        try await colima(Self.startArguments(profile: profile, settings: settings, isNew: isNew))
+    }
+
+    /// The sizes a VM has now, in the units `colima start` takes.
+    public static func settings(of profile: ColimaProfile) -> VMSettings {
+        VMSettings(cpus: profile.cpus, memoryGB: Int((Double(profile.memoryBytes) / 1_073_741_824).rounded()),
+                   diskGB: Int((Double(profile.diskBytes) / 1_073_741_824).rounded()))
+    }
+
+    /// Why `settings` can't be applied to `profile`, or nil. The disk can only grow.
+    public static func resizeProblem(_ settings: VMSettings, for profile: ColimaProfile) -> String? {
+        let current = Self.settings(of: profile)
+        if settings.diskGB < current.diskGB { return "The disk can only grow. It is \(current.diskGB) GB now." }
+        if settings.cpus < 1 || settings.memoryGB < 1 { return "Use at least 1 CPU and 1 GB of memory." }
+        return nil
+    }
+
+    /// Applies new sizes: stops the VM when it runs, then starts it again with them.
+    public func resize(_ profile: ColimaProfile, to settings: VMSettings) async throws {
+        if let problem = Self.resizeProblem(settings, for: profile) { throw DeckError.commandFailed(problem) }
+        if profile.isRunning { try await stop(profile.name) }
+        try await start(profile.name, settings: settings, isNew: false)
     }
 
     public func stop(_ profile: String) async throws { try await colima(["stop", "--profile", profile]) }

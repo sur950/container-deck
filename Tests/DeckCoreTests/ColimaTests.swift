@@ -83,7 +83,30 @@ final class ColimaTests: XCTestCase {
     func testStartArguments() {
         XCTAssertEqual(ColimaClient.startArguments(profile: "default", settings: nil), ["start", "--profile", "default"])
         XCTAssertEqual(ColimaClient.startArguments(profile: "work", settings: .init(cpus: 2, memoryGB: 4, diskGB: 30)),
-                       ["start", "--profile", "work", "--vm-type", "vz", "--cpu", "2", "--memory", "4", "--disk", "30"])
+                       ["start", "--profile", "work", "--vm-type", "vz", "--cpus", "2", "--memory", "4", "--disk", "30"])
+        XCTAssertEqual(ColimaClient.startArguments(profile: "work", settings: .init(cpus: 2, memoryGB: 4, diskGB: 30), isNew: false),
+                       ["start", "--profile", "work", "--cpus", "2", "--memory", "4", "--disk", "30"])
+    }
+
+    func testResizeRules() async throws {
+        let profile = ColimaProfile(name: "default", status: "Running", cpus: 4, memoryBytes: 6 << 30, diskBytes: 60 << 30)
+        XCTAssertEqual(ColimaClient.settings(of: profile), .init(cpus: 4, memoryGB: 6, diskGB: 60))
+        XCTAssertNil(ColimaClient.resizeProblem(.init(cpus: 2, memoryGB: 4, diskGB: 80), for: profile))
+        XCTAssertNotNil(ColimaClient.resizeProblem(.init(cpus: 4, memoryGB: 6, diskGB: 40), for: profile))
+
+        let runner = MockRunner()
+        runner.responses["stop --profile default"] = CommandResult(exitCode: 0, stdout: "")
+        runner.responses["start --profile default --cpus 2 --memory 4 --disk 60"] = CommandResult(exitCode: 0, stdout: "")
+        let client = ColimaClient(runner: runner, home: home, isExecutable: { _ in true })
+        try await client.resize(profile, to: .init(cpus: 2, memoryGB: 4, diskGB: 60))
+        XCTAssertEqual(runner.calls.map { $0.dropFirst().joined(separator: " ") },
+                       ["stop --profile default", "start --profile default --cpus 2 --memory 4 --disk 60"])
+        do {
+            try await client.resize(profile, to: .init(cpus: 4, memoryGB: 6, diskGB: 10))
+            XCTFail("a smaller disk must be refused")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("only grow"))
+        }
     }
 
     func testJSONEscape() {

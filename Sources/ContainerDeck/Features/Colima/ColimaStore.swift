@@ -139,6 +139,12 @@ final class ColimaStore {
         try await work("Starting \(profile?.title ?? "Colima")") { try await self.client.start(name, settings: settings) }
     }
 
+    /// New CPU, memory and disk for the open VM. It restarts to apply them.
+    func resize(to settings: ColimaClient.VMSettings) async throws {
+        guard let profile else { return }
+        try await work("Resizing \(profile.title)") { try await self.client.resize(profile, to: settings) }
+    }
+
     func stop() async throws {
         guard let profile else { return }
         try await work("Stopping \(profile.title)") { try await self.client.stop(profile.name) }

@@ -88,7 +88,7 @@ struct ColimaScreen: View {
     @ViewBuilder
     private var tabContent: some View {
         if store.tab == .overview {
-            ColimaOverview(store: store, startVM: { sheet = .start }, ask: { confirm = $0 })
+            ColimaOverview(store: store, resizeVM: { sheet = .resize }, ask: { confirm = $0 })
         } else if !store.canReadResources {
             EmptyState(
                 icon: .colima,
@@ -158,6 +158,10 @@ struct ColimaScreen: View {
         switch item {
         case .start:
             ColimaStartSheet { settings in try await store.start(settings: settings) }
+        case .resize:
+            if let profile = store.profile {
+                ColimaResizeSheet(profile: profile) { settings in try await store.resize(to: settings) }
+            }
         case .pull:
             ColimaNameSheet(title: "Pull Image", subtitle: "Downloads an image into Colima.", icon: .pull, prompt: "nginx:alpine", action: "Pull") { name in
                 try await store.pull(name)
@@ -184,12 +188,13 @@ struct ColimaScreen: View {
 }
 
 enum ColimaSheet: Identifiable {
-    case start, pull, createVolume, createNetwork
+    case start, resize, pull, createVolume, createNetwork
     case logs(ColimaContainer)
 
     var id: String {
         switch self {
         case .start: return "start"
+        case .resize: return "resize"
         case .pull: return "pull"
         case .createVolume: return "createVolume"
         case .createNetwork: return "createNetwork"
@@ -229,7 +234,7 @@ private struct StateChip: View {
 
 private struct ColimaOverview: View {
     let store: ColimaStore
-    let startVM: () -> Void
+    let resizeVM: () -> Void
     let ask: (ColimaConfirm) -> Void
     @Environment(AppState.self) private var state
 
@@ -244,6 +249,12 @@ private struct ColimaOverview: View {
                         KeyValueRow("Memory") { Text(ByteCountFormatter.string(fromByteCount: Int64(profile.memoryBytes), countStyle: .binary)) }
                         KeyValueRow("Disk") { Text(ByteCountFormatter.string(fromByteCount: Int64(profile.diskBytes), countStyle: .binary)) }
                         KeyValueRow("Architecture") { Text(profile.arch) }
+                        HStack {
+                            Spacer()
+                            Button { resizeVM() } label: { DeckLabel("Resize…", icon: .edit) }
+                                .help("Change CPUs, memory and disk. The VM restarts.")
+                                .disabled(store.isBusy || !profile.hasDockerSocket)
+                        }
                         if profile.hasDockerSocket {
                             KeyValueRow("Docker socket") {
                                 Text(profile.socketPath(home: NSHomeDirectory()).replacingOccurrences(of: NSHomeDirectory(), with: "~"))
@@ -754,6 +765,50 @@ private struct ColimaStartSheet: View {
             .disabled(isWorking)
         }
         .frame(height: 340)
+    }
+}
+
+/// New CPU, memory and disk for an existing VM. The VM restarts to apply them.
+private struct ColimaResizeSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var state
+    let profile: ColimaProfile
+    let apply: (ColimaClient.VMSettings) async throws -> Void
+    @State private var settings: ColimaClient.VMSettings
+
+    init(profile: ColimaProfile, apply: @escaping (ColimaClient.VMSettings) async throws -> Void) {
+        self.profile = profile
+        self.apply = apply
+        _settings = State(initialValue: ColimaClient.settings(of: profile))
+    }
+
+    private var current: ColimaClient.VMSettings { ColimaClient.settings(of: profile) }
+    private var changed: Bool { settings != current }
+
+    var body: some View {
+        SheetScaffold("Resize \(profile.title)", subtitle: "The VM restarts, and containers in it stop for a moment.", icon: .colima, width: 480) {
+            DeckFormGroup {
+                DeckFormRow("CPUs") { Stepper("\(settings.cpus)", value: $settings.cpus, in: 1...16) }
+                DeckFormRow("Memory") { Stepper("\(settings.memoryGB) GB", value: $settings.memoryGB, in: 1...64) }
+                DeckFormRow("Disk") {
+                    Stepper("\(settings.diskGB) GB", value: $settings.diskGB, in: current.diskGB...1000, step: 10)
+                    DeckFormNote("The disk can only grow, up from \(current.diskGB) GB.")
+                }
+            }
+        } footer: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Restart and Apply") {
+                let chosen = settings
+                dismiss()
+                Task {
+                    do { try await apply(chosen) } catch { state.showError(error) }
+                }
+            }
+            .deckPrimary()
+            .keyboardShortcut(.defaultAction)
+            .disabled(!changed)
+        }
+        .frame(height: 360)
     }
 }
 
