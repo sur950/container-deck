@@ -21,7 +21,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
-- Apple container is unchanged: 1.4 to 1.7 stay supported and the tested Components versions are the same as 1.2.2.
+- Apple container is unchanged: 1.4 to 1.7 stay supported. Colima 0.10 is the tested Colima line, and the other tested Components versions are the same as 1.2.2.
 
 ## [1.2.2] - 2026-11-12
 

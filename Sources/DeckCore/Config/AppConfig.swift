@@ -112,6 +112,7 @@ public enum AppConfig {
         return ComponentTested(line)
     }
     public static let componentTested: [String: ComponentTested] = [
+        "colima": ComponentTested("0.10", "0.10.3"),
         "ollama": ComponentTested("0.40", "0.40.15"),
         "mlx": ComponentTested("0.32", "0.32.2"),
         "lmstudio": ComponentTested("0.0.27", "0.0.27-1"),   // llmster (LM Studio core)
