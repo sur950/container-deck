@@ -57,6 +57,7 @@ Every release ships `.sha256` checksums, and the app installs its own updates af
 - **AI.** Run Ollama, LM Studio and MLX, explore and download their models from one library, clean up unused models, chat with them, and run agents in isolated sandboxes.
 - **Agents and MCP.** Search the MCP Registry and Docker's MCP catalog, run MCP servers in containers, connect them to Claude Code, Cursor, VS Code, Codex and Gemini, and manage agent sessions and profiles.
 - **Domains.** HTTPS for `https://<container>.localhost`, aliases, and sharing through Cloudflare Tunnel, ngrok or Tailscale Funnel.
+- **Colima.** Manage a Colima VM and its Docker containers, images, volumes and networks beside Apple's container, with cleanup, resize and install from the app. See [Colima](docs/COLIMA.md).
 - **Move in.** Import images from Docker Desktop, OrbStack, Rancher Desktop, Podman and Colima, and keep your habits with the [`docker` compatibility command](docs/DOCKER.md).
 - **Everywhere.** Command palette, menu bar panel, notifications, deep links, Light and Dark, and updates for Apple container and every tool the app uses.
 
@@ -65,6 +66,7 @@ Container Deck talks to Apple's container service directly over XPC for the freq
 ## Documentation
 
 - [Coming from Docker Compose](docs/COMPOSE.md): what works, partly works or does not.
+- [Colima](docs/COLIMA.md): the Colima screens, cleanup and VM settings.
 - [Docker commands](docs/DOCKER.md): the compatibility command and shell aliases.
 - [Domains and sharing](docs/DOMAINS.md): local names, the HTTPS proxy and public sharing.
 - [Architecture](docs/ARCHITECTURE.md): how the app is built.

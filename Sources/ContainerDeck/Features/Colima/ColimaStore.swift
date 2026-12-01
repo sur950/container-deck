@@ -229,6 +229,31 @@ final class ColimaStore {
         await loadResources()
     }
 
+    // MARK: Clean up
+
+    /// Removes one kind of unused thing. Returns what went and the space freed.
+    func prune(_ kind: ColimaPruneKind) async throws -> ColimaPruneResult {
+        guard let profile else { return ColimaPruneResult() }
+        let result = try await client.prune(kind, in: profile)
+        await loadResources()
+        return result
+    }
+
+    /// Stopped containers, then every unused network, image, volume and the build cache.
+    func pruneEverything() async throws -> ColimaPruneResult {
+        guard let profile else { return ColimaPruneResult() }
+        busyText = "Cleaning up Colima"
+        defer { busyText = nil }
+        do {
+            let result = try await client.pruneEverything(in: profile)
+            await loadResources()
+            return result
+        } catch {
+            await loadResources()
+            throw error
+        }
+    }
+
     // MARK: Helpers
 
     /// Runs a long job with a message on screen, then reloads everything.

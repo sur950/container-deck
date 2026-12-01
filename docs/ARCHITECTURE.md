@@ -85,6 +85,7 @@ The Swift package has two targets and two test targets.
 | `Setup/` | First run checks and the platform installer. |
 | `Compose/` | Compose file discovery, interpolation, parsing, planning and running. Shared by the app and the `container compose` CLI plugin (`Sources/ContainerCompose`). Supported keys and CLI usage are in [COMPOSE.md](COMPOSE.md). |
 | `Engines/` | Import from Docker Desktop, OrbStack, Rancher Desktop, Podman and Colima. |
+| `Colima/` | Colima through its own `colima` command and the Docker Engine API on its socket: VMs, containers, images, volumes, networks, cleanup, resize and the Homebrew install. Pure parsers, tested. See [COLIMA.md](COLIMA.md). |
 | `Release/` | Update checking, download, signature and certificate checks, the install script, and the rule for compulsory updates (`UpdateRequirement.swift`). |
 | `Domains/` | Local HTTPS proxy, certificate authority, alias DNS responder, port redirect and tunnels. |
 | `Builds/`, `Kubernetes/`, `AI/`, `Sandbox/`, `Agents/`, `Registry/`, `Hub/`, `Observability/`, `Palette/`, `Polish/` | Feature logic for the matching screens. |

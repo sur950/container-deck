@@ -202,3 +202,122 @@ final class ColimaSetupTests: XCTestCase {
         }
     }
 }
+
+final class ColimaSummaryTests: XCTestCase {
+    func testFilterVisibility() {
+        XCTAssertTrue(DashboardRuntime.all.showsApple && DashboardRuntime.all.showsColima)
+        XCTAssertTrue(DashboardRuntime.apple.showsApple && !DashboardRuntime.apple.showsColima)
+        XCTAssertTrue(!DashboardRuntime.colima.showsApple && DashboardRuntime.colima.showsColima)
+    }
+
+    func testFilterIgnoredWithoutColima() {
+        XCTAssertEqual(DashboardRuntime.effective(.colima, colimaInstalled: false), .apple)
+        XCTAssertEqual(DashboardRuntime.effective(.all, colimaInstalled: false), .apple)
+        XCTAssertEqual(DashboardRuntime.effective(.colima, colimaInstalled: true), .colima)
+    }
+
+    func testSummaryCounts() {
+        let profile = ColimaProfile(name: "default", status: "Running", cpus: 4, memoryBytes: 6 << 30)
+        let list = [
+            ColimaContainer(id: "a", name: "web", image: "nginx", state: .running),
+            ColimaContainer(id: "b", name: "db", image: "postgres", state: .running),
+            ColimaContainer(id: "c", name: "old", image: "redis", state: .exited)
+        ]
+        let summary = ColimaSummary.make(profile: profile, containers: list, images: 3, volumes: 2, networks: 4)
+        XCTAssertEqual(summary.containersRunning, 2)
+        XCTAssertEqual(summary.containersTotal, 3)
+        XCTAssertEqual(summary.containersSubtitle, "of 3 running")
+        XCTAssertEqual(summary.running.map(\.name), ["db", "web"])
+        XCTAssertEqual(summary.profileTitle, "Colima")
+    }
+
+    func testSubtitles() {
+        var summary = ColimaSummary.empty
+        XCTAssertEqual(summary.containersSubtitle, "None yet")
+        summary.containersTotal = 1
+        XCTAssertEqual(summary.containersSubtitle, "1 stopped")
+        summary.containersTotal = 4
+        XCTAssertEqual(summary.containersSubtitle, "4 stopped")
+    }
+
+    func testSummaryWithoutColimaIsNil() async {
+        let client = ColimaClient(runner: MockRunner(), home: "/Users/test", isExecutable: { _ in false })
+        let summary = await client.summary()
+        XCTAssertNil(summary)
+    }
+
+    func testStoppedVMNeedsNoSocketCalls() async {
+        let runner = MockRunner()
+        runner.responses["list --json"] = CommandResult(exitCode: 0, stdout: #"{"name":"default","status":"Stopped","runtime":"docker"}"#)
+        let client = ColimaClient(runner: runner, home: "/Users/test", isExecutable: { _ in true })
+        let summary = await client.summary()
+        XCTAssertEqual(summary?.isRunning, false)
+        XCTAssertEqual(runner.calls.count, 1)
+    }
+}
+
+final class ColimaPruneTests: XCTestCase {
+    func testParsePruneReplies() {
+        XCTAssertEqual(ColimaParser.parsePrune(#"{"ContainersDeleted":["a","b"],"SpaceReclaimed":1000}"#), .init(removed: 2, reclaimedBytes: 1000))
+        // One image can be untagged and deleted. It counts once.
+        XCTAssertEqual(ColimaParser.parsePrune(#"{"ImagesDeleted":[{"Untagged":"nginx:alpine"},{"Deleted":"sha256:1"},{"Deleted":"sha256:2"}],"SpaceReclaimed":5000}"#),
+                       .init(removed: 2, reclaimedBytes: 5000))
+        XCTAssertEqual(ColimaParser.parsePrune(#"{"VolumesDeleted":null,"SpaceReclaimed":0}"#), .init())
+        XCTAssertEqual(ColimaParser.parsePrune(#"{"NetworksDeleted":["n"]}"#), .init(removed: 1, reclaimedBytes: 0))
+        XCTAssertEqual(ColimaParser.parsePrune("not json"), .init())
+    }
+
+    func testMessages() {
+        XCTAssertEqual(ColimaPruneResult().message, "Nothing to remove")
+        XCTAssertEqual(ColimaPruneResult(removed: 2).message, "Removed 2")
+        XCTAssertTrue(ColimaPruneResult(removed: 2, reclaimedBytes: 2_000_000).message.hasPrefix("Removed 2, freed"))
+    }
+
+    func testPruneEverythingRunsInOrder() async throws {
+        let runner = MockRunner()
+        let profile = ColimaProfile(name: "default", status: "Running")
+        let socket = profile.socketPath(home: "/Users/test")
+        for kind in ColimaPruneKind.allCases {
+            let key = DockerAPI.requestArguments(socket: socket, method: "POST", path: kind.path, hasBody: false, timeout: 300).joined(separator: " ")
+            runner.responses[key] = CommandResult(exitCode: 0, stdout: "{\"SpaceReclaimed\":100}\n200")
+        }
+        let client = ColimaClient(runner: runner, home: "/Users/test", isExecutable: { _ in true })
+        let total = try await client.pruneEverything(in: profile)
+        XCTAssertEqual(total.reclaimedBytes, 500)
+        let paths = runner.calls.compactMap { $0.last }.map { $0.replacingOccurrences(of: "http://localhost", with: "") }
+        XCTAssertEqual(paths, ColimaPruneKind.allCases.sorted { order($0) < order($1) }.map(\.path))
+    }
+
+    private func order(_ kind: ColimaPruneKind) -> Int {
+        [ColimaPruneKind.containers, .networks, .images, .volumes, .buildCache].firstIndex(of: kind) ?? 0
+    }
+
+    func testPruneFailureShowsDockerMessage() async {
+        let runner = MockRunner()
+        let profile = ColimaProfile(name: "default", status: "Running")
+        let key = DockerAPI.requestArguments(socket: profile.socketPath(home: "/Users/test"), method: "POST", path: ColimaPruneKind.images.path, hasBody: false, timeout: 300).joined(separator: " ")
+        runner.responses[key] = CommandResult(exitCode: 0, stdout: "{\"message\":\"prune already running\"}\n409")
+        let client = ColimaClient(runner: runner, home: "/Users/test", isExecutable: { _ in true })
+        do {
+            _ = try await client.prune(.images, in: profile)
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual((error as? DeckError), .commandFailed("prune already running"))
+        }
+    }
+
+    /// Against the real VM, with things made just for this test. Only with DECK_REAL_COLIMA=1.
+    func testLivePruneRemovesAnUnusedVolume() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["DECK_REAL_COLIMA"] == "1", "Set DECK_REAL_COLIMA=1 to run against Colima")
+        let client = ColimaClient()
+        guard let profile = try await client.profiles().first(where: { $0.isRunning && $0.hasDockerSocket }) else { throw XCTSkip("No running Colima VM") }
+        // Prune takes every unused volume, so only run when none belong to the person.
+        let before = try await client.volumes(profile)
+        try XCTSkipUnless(before.isEmpty, "The VM has volumes that are not ours")
+        try await client.createVolume("deck-test-prune-vol", in: profile)
+        let result = try await client.prune(.volumes, in: profile)
+        XCTAssertEqual(result.removed, 1)
+        let after = try await client.volumes(profile)
+        XCTAssertTrue(after.isEmpty)
+    }
+}

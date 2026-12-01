@@ -88,7 +88,7 @@ struct ColimaScreen: View {
     @ViewBuilder
     private var tabContent: some View {
         if store.tab == .overview {
-            ColimaOverview(store: store, resizeVM: { sheet = .resize }, ask: { confirm = $0 })
+            ColimaOverview(store: store, resizeVM: { sheet = .resize }, ask: { confirm = $0 }, cleanUp: askCleanEverything)
         } else if !store.canReadResources {
             EmptyState(
                 icon: .colima,
@@ -102,10 +102,10 @@ struct ColimaScreen: View {
             }
         } else {
             switch store.tab {
-            case .containers: ColimaContainersTab(store: store, search: search, sheet: $sheet, confirm: $confirm, run: run)
-            case .images: ColimaImagesTab(store: store, search: search, sheet: $sheet, confirm: $confirm, run: run)
-            case .volumes: ColimaVolumesTab(store: store, search: search, sheet: $sheet, confirm: $confirm, run: run)
-            case .networks: ColimaNetworksTab(store: store, search: search, sheet: $sheet, confirm: $confirm, run: run)
+            case .containers: ColimaContainersTab(store: store, search: search, sheet: $sheet, confirm: $confirm, run: run, askPrune: askPrune)
+            case .images: ColimaImagesTab(store: store, search: search, sheet: $sheet, confirm: $confirm, run: run, askPrune: askPrune)
+            case .volumes: ColimaVolumesTab(store: store, search: search, sheet: $sheet, confirm: $confirm, run: run, askPrune: askPrune)
+            case .networks: ColimaNetworksTab(store: store, search: search, sheet: $sheet, confirm: $confirm, run: run, askPrune: askPrune)
             case .overview: EmptyView()
             }
         }
@@ -132,6 +132,19 @@ struct ColimaScreen: View {
                     Button { run { try await store.start() } } label: { DeckLabel("Start", icon: .play) }
                         .help("Start the VM")
                 }
+            }
+            if store.canReadResources {
+                Menu {
+                    ForEach(ColimaPruneKind.allCases) { kind in
+                        Button(kind.action) { askPrune(kind) }
+                    }
+                    Divider()
+                    Button("Clean Up Everything…") { askCleanEverything() }
+                } label: {
+                    DeckLabel("Clean Up", icon: .prune)
+                }
+                .help("Remove what nothing uses")
+                .disabled(store.isBusy)
             }
             RefreshButton(help: "Refresh Colima", isBusy: store.isLoading) { await store.reload() }
         }
@@ -177,6 +190,29 @@ struct ColimaScreen: View {
         case .logs(let container):
             ColimaLogsSheet(container: container, load: { try await store.logs(of: container) })
         }
+    }
+
+    /// Asks first, then removes one kind of unused thing and says what was freed.
+    func askPrune(_ kind: ColimaPruneKind) {
+        confirm = ColimaConfirm(
+            title: "\(kind.action)?",
+            message: kind.warning,
+            buttons: [.init(title: kind.action) {
+                let result = try await store.prune(kind)
+                state.showToast(result.message, style: .success)
+            }]
+        )
+    }
+
+    func askCleanEverything() {
+        confirm = ColimaConfirm(
+            title: "Clean up everything?",
+            message: "Removes stopped containers, unused networks, images and volumes, and the build cache. Running containers and what they use stay. Data in unused volumes is lost for good.",
+            buttons: [.init(title: "Clean Up Everything") {
+                let result = try await store.pruneEverything()
+                state.showToast(result.message, style: .success)
+            }]
+        )
     }
 
     /// Runs an action and reports a failure the same way every other screen does.
@@ -236,6 +272,7 @@ private struct ColimaOverview: View {
     let store: ColimaStore
     let resizeVM: () -> Void
     let ask: (ColimaConfirm) -> Void
+    let cleanUp: () -> Void
     @Environment(AppState.self) private var state
 
     var body: some View {
@@ -271,6 +308,22 @@ private struct ColimaOverview: View {
                         MetricTile(title: "Images", value: "\(store.images.count)", icon: .images)
                         MetricTile(title: "Volumes", value: "\(store.volumes.count)", icon: .volumes)
                         MetricTile(title: "Networks", value: "\(store.networks.count)", icon: .networks)
+                    }
+                }
+            }
+            if store.canReadResources {
+                Card("Disk space", icon: .disk) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Remove what nothing uses: stopped containers, unused networks, images and volumes, and the build cache.")
+                            .font(.callout)
+                            .foregroundStyle(DS.textSecondary)
+                        HStack {
+                            Button { cleanUp() } label: { DeckLabel("Clean Up Everything…", icon: .prune) }
+                                .disabled(store.isBusy)
+                            Spacer()
+                            CommandHint("docker system prune -a --volumes")
+                                .frame(maxWidth: 360)
+                        }
                     }
                 }
             }
@@ -326,6 +379,7 @@ private struct ColimaContainersTab: View {
     @Binding var sheet: ColimaSheet?
     @Binding var confirm: ColimaConfirm?
     let run: (@escaping () async throws -> Void) -> Void
+    let askPrune: (ColimaPruneKind) -> Void
     @State private var selection: ColimaContainer.ID?
     @State private var sortOrder = [KeyPathComparator(\ColimaContainer.name)]
 
@@ -377,6 +431,7 @@ private struct ColimaContainersTab: View {
                     if let id = ids.first, let container = store.containers.first(where: { $0.id == id }) { menu(container) }
                 }
                 ListStatusBar(statusText) {
+                    Button { askPrune(.containers) } label: { DeckLabel("Remove Stopped", icon: .prune) }.controlSize(.small)
                     if let container = selected {
                         controls(container)
                     } else {
@@ -451,6 +506,7 @@ private struct ColimaImagesTab: View {
     @Binding var sheet: ColimaSheet?
     @Binding var confirm: ColimaConfirm?
     let run: (@escaping () async throws -> Void) -> Void
+    let askPrune: (ColimaPruneKind) -> Void
     @State private var selection: ColimaImageRow.ID?
     @State private var sortOrder = [KeyPathComparator(\ColimaImageRow.reference)]
 
@@ -499,6 +555,7 @@ private struct ColimaImagesTab: View {
                 }
             }
             ListStatusBar("\(store.images.count) images") {
+                Button { askPrune(.images) } label: { DeckLabel("Remove Unused", icon: .prune) }.controlSize(.small)
                 Button { sheet = .pull } label: { DeckLabel("Pull", icon: .pull) }.controlSize(.small)
                 if let image = selected {
                     Button(role: .destructive) { askRemove(image) } label: { DeckLabel("Remove", icon: .trash) }.controlSize(.small)
@@ -524,6 +581,7 @@ private struct ColimaVolumesTab: View {
     @Binding var sheet: ColimaSheet?
     @Binding var confirm: ColimaConfirm?
     let run: (@escaping () async throws -> Void) -> Void
+    let askPrune: (ColimaPruneKind) -> Void
     @State private var selection: ColimaVolume.ID?
 
     private var visible: [ColimaVolume] {
@@ -574,6 +632,7 @@ private struct ColimaVolumesTab: View {
                 }
             }
             ListStatusBar("\(store.volumes.count) volumes") {
+                Button { askPrune(.volumes) } label: { DeckLabel("Remove Unused", icon: .prune) }.controlSize(.small)
                 Button { sheet = .createVolume } label: { DeckLabel("Create", icon: .add) }.controlSize(.small)
                 if let volume = selected {
                     Button(role: .destructive) { askRemove(volume) } label: { DeckLabel("Remove", icon: .trash) }.controlSize(.small)
@@ -599,6 +658,7 @@ private struct ColimaNetworksTab: View {
     @Binding var sheet: ColimaSheet?
     @Binding var confirm: ColimaConfirm?
     let run: (@escaping () async throws -> Void) -> Void
+    let askPrune: (ColimaPruneKind) -> Void
     @State private var selection: ColimaNetwork.ID?
 
     private var visible: [ColimaNetwork] {
@@ -645,6 +705,7 @@ private struct ColimaNetworksTab: View {
                 }
             }
             ListStatusBar("\(store.networks.count) networks") {
+                Button { askPrune(.networks) } label: { DeckLabel("Remove Unused", icon: .prune) }.controlSize(.small)
                 Button { sheet = .createNetwork } label: { DeckLabel("Create", icon: .add) }.controlSize(.small)
                 if let network = selected {
                     Button(role: .destructive) { askRemove(network) } label: { DeckLabel("Remove", icon: .trash) }
