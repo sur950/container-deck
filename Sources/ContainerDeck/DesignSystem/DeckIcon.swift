@@ -11,7 +11,7 @@ import AppKit
 
 enum DeckIconName: String, CaseIterable {
     // Navigation
-    case dashboard, containers, compose, machines, images, explore, volumes, networks, importEngines, settings
+    case dashboard, containers, compose, machines, images, explore, volumes, networks, importEngines, colima, settings
     // Actions
     case play, stop, restart, kill, trash, add, refresh, search, filter, more
     case terminal, logs, stats, inspect, files, folder, file, download, upload
@@ -64,6 +64,7 @@ extension DeckIconName {
         .volumes: ("externaldrive", .solid),
         .networks: ("point.3.connected.trianglepath.dotted", .solid),
         .importEngines: ("square.and.arrow.down.on.square", .solid),
+        .colima: ("cube.transparent", .solid),
         .settings: ("gearshape", .solid),
         // Actions
         .play: ("play.fill", .solid),

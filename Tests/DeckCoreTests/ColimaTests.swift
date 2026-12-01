@@ -135,3 +135,47 @@ final class ColimaTests: XCTestCase {
         XCTAssertNotNil(containers)
     }
 }
+
+final class ColimaSetupTests: XCTestCase {
+    func testInstallRunsBrew() async throws {
+        let runner = MockRunner()
+        runner.responses["install colima docker"] = CommandResult(exitCode: 0, stdout: "")
+        let setup = ColimaSetup(runner: runner, isExecutable: { $0 == "/opt/homebrew/bin/brew" })
+        XCTAssertTrue(setup.canInstall)
+        try await setup.install()
+        XCTAssertEqual(runner.calls, [["/opt/homebrew/bin/brew", "install", "colima", "docker"]])
+    }
+
+    func testUninstallStopsRunningVMsFirstAndKeepsDocker() async throws {
+        let runner = MockRunner()
+        runner.responses["list --json"] = CommandResult(exitCode: 0, stdout: #"{"name":"default","status":"Running","runtime":"docker"}"#)
+        runner.responses["stop --profile default"] = CommandResult(exitCode: 0, stdout: "")
+        runner.responses["uninstall colima"] = CommandResult(exitCode: 0, stdout: "")
+        let isExecutable: (String) -> Bool = { $0 == "/opt/homebrew/bin/brew" || $0 == "/opt/homebrew/bin/colima" }
+        let client = ColimaClient(runner: runner, home: "/Users/test", isExecutable: isExecutable)
+        try await ColimaSetup(runner: runner, isExecutable: isExecutable).uninstall(deleteVMs: false, client: client)
+        XCTAssertEqual(runner.calls.map { $0.dropFirst().joined(separator: " ") }, ["list --json", "stop --profile default", "uninstall colima"])
+    }
+
+    func testUninstallCanDeleteVMs() async throws {
+        let runner = MockRunner()
+        runner.responses["list --json"] = CommandResult(exitCode: 0, stdout: #"{"name":"work","status":"Stopped","runtime":"docker"}"#)
+        runner.responses["delete --profile work --force"] = CommandResult(exitCode: 0, stdout: "")
+        runner.responses["uninstall colima"] = CommandResult(exitCode: 0, stdout: "")
+        let isExecutable: (String) -> Bool = { _ in true }
+        let client = ColimaClient(runner: runner, home: "/Users/test", isExecutable: isExecutable)
+        try await ColimaSetup(runner: runner, isExecutable: isExecutable).uninstall(deleteVMs: true, client: client)
+        XCTAssertTrue(runner.calls.contains { $0.dropFirst().joined(separator: " ") == "delete --profile work --force" })
+    }
+
+    func testNoHomebrewGivesAClearError() async {
+        let setup = ColimaSetup(runner: MockRunner(), isExecutable: { _ in false })
+        XCTAssertFalse(setup.canInstall)
+        do {
+            try await setup.install()
+            XCTFail("should throw")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Homebrew"))
+        }
+    }
+}
