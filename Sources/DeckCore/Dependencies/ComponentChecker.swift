@@ -83,7 +83,7 @@ public struct ComponentChecker: Sendable {
     }
 
     /// Kinds with one fixed row. MCP servers add one row each.
-    public static let fixedKinds: [ComponentKind] = [.container, .ollama, .mlx, .lmStudio, .uv, .cloudflared, .ngrok, .tailscale, .kubectl, .helm]
+    public static let fixedKinds: [ComponentKind] = [.container, .colima, .ollama, .mlx, .lmStudio, .uv, .cloudflared, .ngrok, .tailscale, .kubectl, .helm]
 
     /// Every row, in list order.
     public func checkAll(force: Bool = false) async -> [ComponentInfo] {
@@ -109,6 +109,9 @@ public struct ComponentChecker: Sendable {
         case .cloudflared: return [await cloudflared(force: force)]
         case .ngrok: return [await ngrok(force: force)]
         case .tailscale: return [await tailscale(force: force)]
+        case .colima: return [await simpleBrewTool(.colima, binary: "colima", formula: "colima", arguments: ["version"],
+                                                   parse: ColimaParser.version, notes: { "https://github.com/abiosoft/colima/releases/tag/v\($0)" },
+                                                   download: "https://github.com/abiosoft/colima#installation", force: force)]
         case .kubectl: return [await simpleBrewTool(.kubectl, binary: "kubectl", formula: "kubernetes-cli", arguments: ["version", "--client", "-o", "json"],
                                                     parse: ComponentParsers.kubectlVersion, notes: { "https://github.com/kubernetes/kubernetes/releases/tag/v\($0)" },
                                                     download: "https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/", force: force)]

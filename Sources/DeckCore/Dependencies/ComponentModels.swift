@@ -3,6 +3,7 @@ import Foundation
 /// A system tool Container Deck uses or installs (Settings, Components).
 public enum ComponentKind: String, Sendable, Codable, CaseIterable {
     case container
+    case colima
     case ollama
     case mlx
     case lmStudio = "lmstudio"
@@ -19,6 +20,7 @@ public enum ComponentKind: String, Sendable, Codable, CaseIterable {
     public var title: String {
         switch self {
         case .container: return "Apple container"
+        case .colima: return "Colima"
         case .ollama: return "Ollama"
         case .mlx: return "MLX (mlx-lm)"
         case .lmStudio: return "LM Studio"
@@ -37,6 +39,7 @@ public enum ComponentKind: String, Sendable, Codable, CaseIterable {
     public var role: String {
         switch self {
         case .container: return "Runs your containers"
+        case .colima: return "Runs Docker containers in a Linux VM"
         case .ollama: return "Local models"
         case .mlx: return "Local models on Apple silicon"
         case .lmStudio: return "Local models"
@@ -54,7 +57,7 @@ public enum ComponentKind: String, Sendable, Codable, CaseIterable {
     /// Group in the list.
     public var group: ComponentGroup {
         switch self {
-        case .container: return .platform
+        case .container, .colima: return .platform
         case .ollama, .mlx, .lmStudio, .uv: return .models
         case .mcp: return .mcp
         case .agent: return .agents

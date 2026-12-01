@@ -12,7 +12,7 @@ public extension ComponentChecker {
         case .cloudflared: return .githubReleases(DomainsConfig.cloudflaredRepository)
         case .kubectl: return .githubReleases("kubernetes/kubernetes")
         case .helm: return .githubReleases("helm/helm")
-        case .lmStudio, .ngrok, .tailscale, .mcp: return nil
+        case .lmStudio, .ngrok, .tailscale, .mcp, .colima: return nil
         case .agent:
             switch row.method {
             case .npmGlobal(let package, _): return .npmVersions(package)
