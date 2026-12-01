@@ -3,13 +3,20 @@ import Charts
 import DeckCore
 
 struct DashboardView: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
     @State private var model = DashboardModel()
     @State private var checksExpandedChoice: Bool?
     @State private var showFreeUpSpace = false
     @State private var contentWidth: CGFloat = 900
     @AppStorage(PrefKey.dashboardRange) private var rangeRaw = StatsHistoryRange.fifteenMinutes.rawValue
     @AppStorage(PrefKey.agentsTab) private var agentsTabRaw = AgentsTab.servers.rawValue
+    @AppStorage(PrefKey.dashboardRuntime) var runtimeRaw = DashboardRuntime.all.rawValue
+    @State var colima = DashboardColima()
+
+    /// What the filter shows. Apple only when Colima is not installed.
+    var runtime: DashboardRuntime {
+        DashboardRuntime.effective(DashboardRuntime(rawValue: runtimeRaw) ?? .all, colimaInstalled: colima.isInstalled)
+    }
 
     private var history: StatsHistoryRecorder { StatsHistoryRecorder.shared }
     private var range: StatsHistoryRange { StatsHistoryRange(rawValue: rangeRaw) ?? .fifteenMinutes }
@@ -25,31 +32,50 @@ struct DashboardView: View {
     var body: some View {
         ScrollViewReader { proxy in
         DeckPage {
-            platformCard
-                .id("dash-top")
-            ComponentsNotice()
-            if let error = state.lastError {
-                ErrorNote(message: error)
+            if colima.isInstalled {
+                runtimePicker
+            }
+            if runtime.showsApple {
+                platformCard
+                    .id("dash-top")
+            } else {
+                colimaCard
+                    .id("dash-top")
+            }
+            if runtime.showsApple {
+                ComponentsNotice()
+                if let error = state.lastError {
+                    ErrorNote(message: error)
+                }
             }
             tiles
-            if contentWidth >= Self.twoColumnWidth {
-                EqualHeightRow {
+            if runtime.showsApple {
+                if contentWidth >= Self.twoColumnWidth {
+                    EqualHeightRow {
+                        activityCard
+                        diskCard
+                    }
+                    EqualHeightRow {
+                        networkCard
+                        diskActivityCard
+                    }
+                } else {
                     activityCard
                     diskCard
-                }
-                EqualHeightRow {
                     networkCard
                     diskActivityCard
                 }
-            } else {
-                activityCard
-                diskCard
-                networkCard
-                diskActivityCard
+                runningCard
             }
-            runningCard
-            checksCard
-                .id("dash-bottom")
+            if runtime.showsColima {
+                colimaRunningCard
+            }
+            if runtime.showsApple {
+                checksCard
+                    .id("dash-bottom")
+            } else {
+                Color.clear.frame(height: 1).id("dash-bottom")
+            }
         }
         .onDeckDebugCommand { name, value in
             // Automation only: dash-scroll:bottom or dash-scroll:top.
@@ -94,6 +120,8 @@ struct DashboardView: View {
             FreeUpSpaceSheet(usage: model.usage)
         }
         .task { StatsHistoryRecorder.shared.start() }
+        .task { await colima.load() }
+        .autoRefresh(every: 10) { await colima.load() }
         .onDeckDebugCommand { name, value in
             switch name {
             case "dash-range": rangeRaw = value
@@ -184,10 +212,16 @@ struct DashboardView: View {
 
     // MARK: Tiles
 
-    private static let tileCount = 6
+    private var tileCount: Int {
+        switch runtime {
+        case .apple: return 6
+        case .all: return 7
+        case .colima: return 4
+        }
+    }
 
     private var tileColumns: [GridItem] {
-        let count = DashboardFormat.tileColumns(width: contentWidth, tiles: Self.tileCount)
+        let count = DashboardFormat.tileColumns(width: contentWidth, tiles: tileCount)
         return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
     }
 
@@ -197,6 +231,8 @@ struct DashboardView: View {
         let ready = state.client != nil
         let counts = model.counts
         return LazyVGrid(columns: tileColumns, spacing: 12) {
+            if runtime.showsColima { colimaTiles }
+            if runtime.showsApple {
             tileButton(.containers) {
                 MetricTile(
                     title: "Containers",
@@ -254,6 +290,7 @@ struct DashboardView: View {
                 },
                 icon: .disk
             )
+            }
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
@@ -262,7 +299,7 @@ struct DashboardView: View {
         }
     }
 
-    private func tileButton<Content: View>(_ item: SidebarItem, @ViewBuilder content: () -> Content) -> some View {
+    func tileButton<Content: View>(_ item: SidebarItem, @ViewBuilder content: () -> Content) -> some View {
         Button {
             state.selection = item
         } label: {

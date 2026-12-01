@@ -53,7 +53,7 @@ public struct ComponentHealthProbe: Sendable {
     }
 
     /// The tools this probe knows. MCP images have no checks.
-    public static func hasChecks(_ kind: ComponentKind) -> Bool { kind != .mcp }
+    public static func hasChecks(_ kind: ComponentKind) -> Bool { kind != .mcp && kind != .colima }
 
     /// The checks for one row. nil for rows without checks or without an installed tool.
     public func probe(_ row: ComponentInfo) async -> ComponentHealthReport? {
@@ -71,7 +71,7 @@ public struct ComponentHealthProbe: Sendable {
         case .kubectl: checks = await kubectl(row)
         case .helm: checks = await helm(row)
         case .agent: checks = await agent(row)
-        case .mcp: return nil
+        case .mcp, .colima: return nil
         }
         guard !checks.isEmpty else { return nil }
         return ComponentHealthReport(componentID: row.id, version: row.installed, checks: checks)

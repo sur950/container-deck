@@ -5,6 +5,7 @@ import DeckCore
 extension PrefKey {
     /// `StatsHistoryRange` raw value for the Dashboard charts.
     static let dashboardRange = "dashboard.statsRange"
+    static let dashboardRuntime = "dashboard.runtime"
 }
 
 /// One line on a history chart.

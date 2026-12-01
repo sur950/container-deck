@@ -38,6 +38,7 @@ enum DeepLink: Equatable {
         "volumes": .volumes,
         "networks": .networks,
         "machines": .machines,
+        "colima": .colima,
         "compose": .compose,
         "import": .importEngines,
         "builds": .builds,

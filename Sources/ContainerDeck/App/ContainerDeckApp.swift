@@ -126,6 +126,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         })
     }
 
+    /// Quit always goes through. The stop handlers that run on quit (tunnels, port forwards, a
+    /// started engine) are bounded, but if one ever hangs on live state the app must still leave:
+    /// after a short grace period the process exits on its own, off the main thread.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        QuitWatchdog.arm()
+        return .terminateNow
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         // Keep running in the menu bar when that is turned on.
         !UserDefaults.standard.bool(forKey: PrefKey.showMenuBarExtra)
@@ -245,6 +253,20 @@ enum MainWindowSize {
             let frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
             window.setFrame(NSRect(origin: window.frame.origin, size: frame.size), display: true, animate: false)
             window.center()
+        }
+    }
+}
+
+/// Makes sure a quit finishes. Cmd+Q and Dock, Quit both end in `NSApp.terminate`, then every
+/// `willTerminate` observer runs on the main thread. A hung one would leave the app open.
+enum QuitWatchdog {
+    /// Seconds the app gets to finish its own shutdown. The slowest handler waits 3 seconds.
+    static let grace: TimeInterval = 8
+
+    static func arm() {
+        NSLog("Container Deck: quit requested")
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + grace) {
+            exit(0)
         }
     }
 }

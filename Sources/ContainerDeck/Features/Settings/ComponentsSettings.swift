@@ -164,6 +164,7 @@ private struct ComponentRow: View {
     private var icon: DeckIconName {
         switch row.kind {
         case .container: return .containers
+        case .colima: return .colima
         case .ollama, .mlx, .lmStudio: return .aiModels
         case .uv: return .download
         case .mcp: return .agents

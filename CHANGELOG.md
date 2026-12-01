@@ -2,6 +2,27 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.3] - 2026-12-01
+
+### Added
+
+- **Colima:** a new sidebar section for the Docker engine in a Colima VM. It lists the VM, its containers, images, volumes and networks, next to Apple's container screens. Apple's own screens and the container platform are unchanged.
+- **Colima containers:** start, stop, restart, read logs and remove. Compose projects show as a tag.
+- **Colima images, volumes and networks:** pull and remove images, create and remove volumes and networks, with sizes and what uses each volume.
+- **Clean Up for Colima:** remove stopped containers, unused images, unused volumes, unused networks or the build cache from a menu, from the buttons under each list, or all at once with Clean Up Everything. Each one asks first and says how much space it freed.
+- **Colima VM controls:** start, stop and restart the VM, start a new VM with the CPUs, memory and disk you pick, and Resize an existing one. The disk can only grow.
+- **Install and remove Colima:** install it with Homebrew from the app, update it, or uninstall it and either keep or delete its VMs. Colima also appears in Settings, Components with its version and updates.
+- **Dashboard runtime filter:** All, Apple or Colima. Colima shows its VM, running containers, images, volumes and networks. The filter only appears when Colima is installed, and the choice is remembered.
+- Deep link `containerdeck://colima`.
+
+### Fixed
+
+- Quitting always finishes. The stop steps that run on quit are limited, and if one ever hangs on a live tunnel, port forward or engine, the app now leaves after a few seconds instead of staying open.
+
+### Changed
+
+- Apple container is unchanged: 1.4 to 1.7 stay supported. Colima 0.10 is the tested Colima line, and the other tested Components versions are the same as 1.2.2.
+
 ## [1.2.2] - 2026-11-12
 
 ### Fixed

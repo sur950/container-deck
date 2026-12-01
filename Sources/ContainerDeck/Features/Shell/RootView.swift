@@ -3,7 +3,7 @@ import DeckCore
 
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case dashboard
-    case containers, compose, machines
+    case containers, compose, machines, colima
     case images, volumes, networks
     case importEngines
     case builds, kubernetes, aiModels, sandboxes, agents, domains
@@ -16,6 +16,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .containers: return "Containers"
         case .compose: return "Compose"
         case .machines: return "Machines"
+        case .colima: return "Colima"
         case .images: return "Images"
         case .volumes: return "Volumes"
         case .networks: return "Networks"
@@ -35,6 +36,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .containers: return "shippingbox"
         case .compose: return "square.stack.3d.up"
         case .machines: return "desktopcomputer"
+        case .colima: return "cube.transparent"
         case .images: return "square.3.layers.3d"
         case .volumes: return "externaldrive"
         case .networks: return "network"
@@ -55,6 +57,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .containers: return .containers
         case .compose: return .compose
         case .machines: return .machines
+        case .colima: return .colima
         case .images: return .images
         case .volumes: return .volumes
         case .networks: return .networks
@@ -73,7 +76,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .dashboard: return 1
         case .containers, .images, .volumes, .networks: return 2
-        case .machines: return 3
+        case .machines, .colima: return 3
         case .importEngines: return 4
         case .builds: return 7
         case .domains: return 8
@@ -90,6 +93,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .containers: return "Run, stop, inspect and open a shell in your containers."
         case .compose: return "Import compose files and run whole stacks."
         case .machines: return "Lightweight Linux VMs with your home folder mounted."
+        case .colima: return "Docker containers, images, volumes and networks in a Colima VM."
         case .images: return "Pull, build, tag and clean up images. Search Docker Hub and your registries."
         case .volumes: return "Create, browse and clean up volumes."
         case .networks: return "Create and manage container networks."
@@ -229,7 +233,7 @@ struct SidebarView: View {
 
     private static let groups: [SidebarGroup] = [
         SidebarGroup(id: "home", title: nil, items: [.dashboard]),
-        SidebarGroup(id: "workloads", title: "Workloads", items: [.containers, .compose, .machines, .kubernetes]),
+        SidebarGroup(id: "workloads", title: "Workloads", items: [.containers, .compose, .machines, .colima, .kubernetes]),
         SidebarGroup(id: "build", title: "Build", items: [.builds]),
         SidebarGroup(id: "ai", title: "AI", items: [.aiModels, .sandboxes, .agents]),
         SidebarGroup(id: "resources", title: "Resources", items: [.images, .volumes, .networks, .domains]),
@@ -385,6 +389,7 @@ struct DetailView: View {
         case .containers: ContainersScreen()
         case .compose: ComposeScreen()
         case .machines: MachinesScreen()
+        case .colima: ColimaScreen()
         case .images: ImagesScreen()
         case .volumes: VolumesScreen()
         case .networks: NetworksScreen()
