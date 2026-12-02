@@ -90,7 +90,8 @@ final class ImportStore {
         isSampleListing = false
         #endif
 
-        var found = await EngineDetector().detect()
+        // Colima has its own screen, so it is not an import source.
+        var found = await EngineDetector().detect().filter { $0.kind != .colima }
         let catalog = EngineCatalog()
         var lists: [String: [EngineImage]] = [:]
         var errors: [String: String] = [:]

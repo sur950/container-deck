@@ -12,6 +12,10 @@ final class AppState {
 
     // Setup
     var report = SetupReport.empty
+    /// A Colima VM is running. Together with the container service it decides whether the
+    /// window shows a setup warning: either one is enough.
+    var colimaRunning = false
+    var colimaInstalled = ColimaClient().isInstalled
     var isChecking = false
     var busyFix: FixAction?
     var progressText: String?
@@ -124,6 +128,9 @@ final class AppState {
             return try await router.isServiceRunning()
         }
         report = await service.runChecks()
+        let colimaClient = ColimaClient()
+        colimaInstalled = colimaClient.isInstalled
+        colimaRunning = await colimaClient.isRunning()
         // Version dependent calls (Kubernetes on 1.7) read it from here, also on the router's CLI path.
         if let path = report.cliPath { await PlatformVersionCache.shared.seed(path, version: report.cliVersion) }
         isChecking = false
@@ -134,7 +141,7 @@ final class AppState {
         }
         // The guide opens by itself once on the very first launch, and after that only when
         // something compulsory is broken. It never opens again just because "Done" was not clicked.
-        if !didAutoOpenSetup, SetupReport.shouldAutoOpenGuide(firstLaunch: !setupGuideSeen, report: report) {
+        if !didAutoOpenSetup, SetupReport.shouldAutoOpenGuide(firstLaunch: !setupGuideSeen, report: report, colimaRunning: colimaRunning) {
             didAutoOpenSetup = true
             showSetup = true
             markSetupGuideSeen()
@@ -148,6 +155,12 @@ final class AppState {
 
     private func markSetupGuideSeen() {
         defaults.set(true, forKey: Keys.setupGuideSeen)
+    }
+
+    /// Sidebar, Settings and the menu bar read this. Apple's service or Colima running is enough.
+    var runtimeStatus: RuntimeStatus {
+        RuntimeStatus.make(checksLoaded: !report.checks.isEmpty, appleInstalled: report.cliPath != nil,
+                           appleRunning: report.serviceRunning, colimaInstalled: colimaInstalled, colimaRunning: colimaRunning)
     }
 
     func completeSetup() {

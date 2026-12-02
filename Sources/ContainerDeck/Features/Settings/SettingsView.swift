@@ -75,6 +75,16 @@ private struct PlatformSettings: View {
                         Text(state.report.serviceRunning ? "Running" : "Stopped")
                     }
                 }
+                if state.colimaInstalled {
+                    LabeledContent("Colima") {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(state.colimaRunning ? DS.running : DS.stopped)
+                                .frame(width: 7, height: 7)
+                            Text(state.colimaRunning ? "Running" : "Stopped")
+                        }
+                    }
+                }
                 LabeledContent {
                     HStack(spacing: 6) {
                         Circle()

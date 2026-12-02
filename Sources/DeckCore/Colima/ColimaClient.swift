@@ -88,7 +88,7 @@ public struct ColimaClient: Sendable {
     public let colimaPath: String?
     public let dockerPath: String?
 
-    public init(runner: any CommandRunning = ProcessRunner(), home: String = NSHomeDirectory(),
+    public init(runner: any CommandRunning = ProcessRunner(extraPath: ProcessRunner.homebrewPath), home: String = NSHomeDirectory(),
                 isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) {
         self.runner = runner
         self.home = home
@@ -108,6 +108,12 @@ public struct ColimaClient: Sendable {
     public func version() async -> ToolVersion? {
         guard let colimaPath, let result = try? await runner.run(colimaPath, ["version"]), result.succeeded else { return nil }
         return ColimaParser.version(result.stdout + "\n" + result.stderr)
+    }
+
+    /// A Colima VM is up. False when Colima is not installed or the answer can not be read.
+    public func isRunning() async -> Bool {
+        guard isInstalled, let list = try? await profiles() else { return false }
+        return list.contains { $0.isRunning }
     }
 
     public func profiles() async throws -> [ColimaProfile] {

@@ -2,6 +2,25 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Setup counts Colima.** The warning banner, the sidebar status, Settings and the menu bar panel treat a running Colima VM like a running container service. Either one is enough: with Colima up there is no setup warning, and the guide does not open by itself. The menu bar panel lists what runs in Colima.
+- **Dashboard All view:** Apple container and Colima side by side, with one set of tiles.
+- **Install Colima with its commands:** `docker`, `docker compose`, `docker-compose` and `docker buildx` come with it. Uninstall still removes Colima alone.
+
+### Changed
+
+- Colima is no longer an Import source, since it has its own screen.
+- Builds moved into the Workloads section, so the Build section is gone.
+- Colima has its own sidebar icon, apart from Kubernetes.
+
+### Fixed
+
+- Quit now ends the process after 5 seconds with a hard exit, so a stuck shutdown step can not leave the app running in the Dock. The 1.2.3 safeguard used a normal exit, which could wait on the same stuck step.
+- Colima failed to start from the app with "limactl: executable file not found in $PATH". An app opened from the Dock has a short PATH without Homebrew, so Colima could not find its helper. Commands for Colima now run with the Homebrew folders on PATH.
+
 ## [1.2.3] - 2026-12-01
 
 ### Added

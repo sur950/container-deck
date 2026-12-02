@@ -24,8 +24,9 @@ public enum EngineKind: String, Sendable, Hashable, CaseIterable, Codable {
         }
     }
 
-    /// Engines we always list, so people see "Not found" for them.
-    public static let wellKnown: [EngineKind] = [.dockerDesktop, .orbStack, .rancherDesktop, .podman, .colima]
+    /// Engines we always list, so people see "Not found" for them. Colima is managed in its own
+    /// screen, so Import leaves it out.
+    public static let wellKnown: [EngineKind] = [.dockerDesktop, .orbStack, .rancherDesktop, .podman]
 }
 
 public enum EngineState: String, Sendable, Hashable {

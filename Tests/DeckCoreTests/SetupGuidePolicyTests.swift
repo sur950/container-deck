@@ -44,3 +44,62 @@ final class SetupGuidePolicyTests: XCTestCase {
         XCTAssertFalse(SetupReport.shouldAutoOpenGuide(firstLaunch: true, report: .empty), "nothing checked yet")
     }
 }
+
+/// Either runtime is enough: a running container service or a running Colima VM means no warning.
+final class SetupBannerTests: XCTestCase {
+    private func report(serviceRunning: Bool, failing: CheckID? = .service) -> SetupReport {
+        let checks = CheckID.allCases.map { id in
+            SetupCheck(id: id, state: id == failing ? .failed("Needs attention.") : .ok("Fine"))
+        }
+        return SetupReport(checks: checks, cliPath: "/usr/local/bin/container", cliVersion: nil, serviceRunning: serviceRunning)
+    }
+
+    func testWarnsWhenNeitherRuntimeIsRunning() {
+        XCTAssertEqual(report(serviceRunning: false).bannerIssue(colimaRunning: false)?.id, .service)
+    }
+
+    func testNoBannerWhenColimaIsRunning() {
+        XCTAssertNil(report(serviceRunning: false).bannerIssue(colimaRunning: true))
+    }
+
+    func testNoBannerWhenTheContainerServiceIsRunning() {
+        XCTAssertNil(report(serviceRunning: true, failing: .kernel).bannerIssue(colimaRunning: false))
+    }
+
+    func testNoBannerWithoutChecks() {
+        XCTAssertNil(SetupReport.empty.bannerIssue(colimaRunning: false))
+    }
+
+    func testGuideStaysClosedWhileColimaRuns() {
+        let missing = report(serviceRunning: false, failing: .cliInstalled)
+        XCTAssertTrue(SetupReport.shouldAutoOpenGuide(firstLaunch: false, report: missing))
+        XCTAssertFalse(SetupReport.shouldAutoOpenGuide(firstLaunch: false, report: missing, colimaRunning: true))
+        XCTAssertFalse(SetupReport.shouldAutoOpenGuide(firstLaunch: true, report: missing, colimaRunning: true))
+    }
+}
+
+final class RuntimeStatusTests: XCTestCase {
+    private func status(apple: Bool = true, appleUp: Bool = false, colima: Bool = false, colimaUp: Bool = false, loaded: Bool = true) -> RuntimeStatus {
+        RuntimeStatus.make(checksLoaded: loaded, appleInstalled: apple, appleRunning: appleUp, colimaInstalled: colima, colimaRunning: colimaUp)
+    }
+
+    func testEitherRuntimeRunningIsRunning() {
+        XCTAssertEqual(status(appleUp: true), RuntimeStatus(level: .running, text: "Service running"))
+        XCTAssertEqual(status(apple: false, colima: true, colimaUp: true), RuntimeStatus(level: .running, text: "Colima running"))
+        XCTAssertEqual(status(appleUp: true, colima: true, colimaUp: true), RuntimeStatus(level: .running, text: "Container and Colima running"))
+        XCTAssertTrue(status(colima: true, colimaUp: true).isRunning)
+    }
+
+    func testStoppedNamesWhatIsInstalled() {
+        XCTAssertEqual(status().text, "Service stopped")
+        XCTAssertEqual(status(apple: false, colima: true).text, "Colima stopped")
+        XCTAssertEqual(status(colima: true).text, "Services stopped")
+        XCTAssertEqual(status().level, .stopped)
+    }
+
+    func testNothingInstalledAndStillChecking() {
+        XCTAssertEqual(status(apple: false), RuntimeStatus(level: .notSetUp, text: "Not set up yet"))
+        XCTAssertEqual(status(loaded: false).level, .checking)
+        XCTAssertEqual(status(colima: true, colimaUp: true, loaded: false).level, .checking)
+    }
+}

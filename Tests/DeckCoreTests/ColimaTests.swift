@@ -162,11 +162,11 @@ final class ColimaTests: XCTestCase {
 final class ColimaSetupTests: XCTestCase {
     func testInstallRunsBrew() async throws {
         let runner = MockRunner()
-        runner.responses["install colima docker"] = CommandResult(exitCode: 0, stdout: "")
+        runner.responses["install colima docker docker-compose docker-buildx"] = CommandResult(exitCode: 0, stdout: "")
         let setup = ColimaSetup(runner: runner, isExecutable: { $0 == "/opt/homebrew/bin/brew" })
         XCTAssertTrue(setup.canInstall)
         try await setup.install()
-        XCTAssertEqual(runner.calls, [["/opt/homebrew/bin/brew", "install", "colima", "docker"]])
+        XCTAssertEqual(runner.calls.first, ["/opt/homebrew/bin/brew", "install", "colima", "docker", "docker-compose", "docker-buildx"])
     }
 
     func testUninstallStopsRunningVMsFirstAndKeepsDocker() async throws {
@@ -189,6 +189,51 @@ final class ColimaSetupTests: XCTestCase {
         let client = ColimaClient(runner: runner, home: "/Users/test", isExecutable: isExecutable)
         try await ColimaSetup(runner: runner, isExecutable: isExecutable).uninstall(deleteVMs: true, client: client)
         XCTAssertTrue(runner.calls.contains { $0.dropFirst().joined(separator: " ") == "delete --profile work --force" })
+    }
+
+    func testInstallBringsTheDockerCommandsAlong() {
+        XCTAssertEqual(ColimaSetup.installArguments, ["install", "colima", "docker", "docker-compose", "docker-buildx"])
+        // Uninstall removes Colima alone.
+        XCTAssertEqual(ColimaSetup.uninstallArguments, ["uninstall", "colima"])
+    }
+
+    func testPluginDirectoryFollowsTheBrewPrefix() {
+        XCTAssertEqual(ColimaSetup.pluginDirectory(brewPath: "/opt/homebrew/bin/brew"), "/opt/homebrew/lib/docker/cli-plugins")
+        XCTAssertEqual(ColimaSetup.pluginDirectory(brewPath: "/usr/local/bin/brew"), "/usr/local/lib/docker/cli-plugins")
+    }
+
+    func testPluginFolderIsAddedAndOtherSettingsStay() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("deck-docker-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("config.json")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try #"{"credsStore":"osxkeychain","currentContext":"colima","auths":{"ghcr.io":{}}}"#.write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertTrue(try ColimaSetup.addPluginDirectory("/opt/homebrew/lib/docker/cli-plugins", toConfigAt: file))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        XCTAssertEqual(json["cliPluginsExtraDirs"] as? [String], ["/opt/homebrew/lib/docker/cli-plugins"])
+        XCTAssertEqual(json["credsStore"] as? String, "osxkeychain")
+        XCTAssertEqual(json["currentContext"] as? String, "colima")
+        XCTAssertNotNil(json["auths"])
+        // A second run changes nothing.
+        XCTAssertFalse(try ColimaSetup.addPluginDirectory("/opt/homebrew/lib/docker/cli-plugins", toConfigAt: file))
+    }
+
+    func testPluginFolderCreatesAMissingConfig() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("deck-docker-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent(".docker/config.json")
+        XCTAssertTrue(try ColimaSetup.addPluginDirectory("/x", toConfigAt: file))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testBrokenConfigIsNotOverwritten() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("deck-docker-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("config.json")
+        try "[1,2]".write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try ColimaSetup.addPluginDirectory("/x", toConfigAt: file))
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "[1,2]")
     }
 
     func testNoHomebrewGivesAClearError() async {
@@ -319,5 +364,34 @@ final class ColimaPruneTests: XCTestCase {
         XCTAssertEqual(result.removed, 1)
         let after = try await client.volumes(profile)
         XCTAssertTrue(after.isEmpty)
+    }
+}
+
+final class ProcessRunnerPathTests: XCTestCase {
+    func testAddsHomebrewToAShortPath() {
+        let env = ProcessRunner.environment(base: ["PATH": "/usr/bin:/bin", "HOME": "/Users/test"], extraPath: ProcessRunner.homebrewPath)
+        XCTAssertEqual(env["PATH"], "/usr/bin:/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin")
+        XCTAssertEqual(env["HOME"], "/Users/test")
+    }
+
+    func testKeepsOrderAndSkipsFoldersAlreadyThere() {
+        let env = ProcessRunner.environment(base: ["PATH": "/opt/homebrew/bin:/usr/bin"], extraPath: ["/opt/homebrew/bin", "/usr/local/bin"])
+        XCTAssertEqual(env["PATH"], "/opt/homebrew/bin:/usr/bin:/usr/local/bin")
+    }
+
+    func testNoExtraPathLeavesTheEnvironmentAlone() {
+        XCTAssertEqual(ProcessRunner.environment(base: ["PATH": "/usr/bin"], extraPath: []), ["PATH": "/usr/bin"])
+    }
+
+    func testMissingPathGetsTheSystemDefaultsFirst() {
+        XCTAssertEqual(ProcessRunner.environment(base: [:], extraPath: ["/opt/homebrew/bin"])["PATH"], "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin")
+    }
+
+    /// The real bug: a process that starts with a short PATH must still find tools in /opt/homebrew/bin.
+    func testRunnerFindsHomebrewToolsFromAShortPath() async throws {
+        try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/limactl"), "limactl not installed")
+        // `env` run by a runner whose own PATH is short prints the PATH the child gets.
+        let result = try await ProcessRunner(extraPath: ProcessRunner.homebrewPath).run("/usr/bin/env", ["sh", "-c", "command -v limactl"])
+        XCTAssertEqual(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "/opt/homebrew/bin/limactl")
     }
 }

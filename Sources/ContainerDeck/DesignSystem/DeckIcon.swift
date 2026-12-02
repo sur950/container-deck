@@ -64,7 +64,7 @@ extension DeckIconName {
         .volumes: ("externaldrive", .solid),
         .networks: ("point.3.connected.trianglepath.dotted", .solid),
         .importEngines: ("square.and.arrow.down.on.square", .solid),
-        .colima: ("cube.transparent", .solid),
+        .colima: ("macmini", .solid),
         .settings: ("gearshape", .solid),
         // Actions
         .play: ("play.fill", .solid),

@@ -261,12 +261,14 @@ enum MainWindowSize {
 /// `willTerminate` observer runs on the main thread. A hung one would leave the app open.
 enum QuitWatchdog {
     /// Seconds the app gets to finish its own shutdown. The slowest handler waits 3 seconds.
-    static let grace: TimeInterval = 8
+    static let grace: TimeInterval = 5
 
     static func arm() {
         NSLog("Container Deck: quit requested")
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + grace) {
-            exit(0)
+            // `_exit`, not `exit`: it skips cleanup code, which could itself wait on the stuck main thread.
+            NSLog("Container Deck: quit took more than \(Int(grace)) seconds, ending the process")
+            _exit(0)
         }
     }
 }

@@ -58,7 +58,7 @@ Every release ships `.sha256` checksums, and the app installs its own updates af
 - **Agents and MCP.** Search the MCP Registry and Docker's MCP catalog, run MCP servers in containers, connect them to Claude Code, Cursor, VS Code, Codex and Gemini, and manage agent sessions and profiles.
 - **Domains.** HTTPS for `https://<container>.localhost`, aliases, and sharing through Cloudflare Tunnel, ngrok or Tailscale Funnel.
 - **Colima.** Manage a Colima VM and its Docker containers, images, volumes and networks beside Apple's container, with cleanup, resize and install from the app. See [Colima](docs/COLIMA.md).
-- **Move in.** Import images from Docker Desktop, OrbStack, Rancher Desktop, Podman and Colima, and keep your habits with the [`docker` compatibility command](docs/DOCKER.md).
+- **Move in.** Import images from Docker Desktop, OrbStack, Rancher Desktop and Podman, and keep your habits with the [`docker` compatibility command](docs/DOCKER.md).
 - **Everywhere.** Command palette, menu bar panel, notifications, deep links, Light and Dark, and updates for Apple container and every tool the app uses.
 
 Container Deck talks to Apple's container service directly over XPC for the frequent calls, and uses the `container` CLI for everything else and as the automatic fallback. It has no server, account or tracking.
