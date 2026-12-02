@@ -17,6 +17,7 @@ struct MenuBarContent: View {
     @State private var busy: Set<String> = []
     @State private var serviceBusy = false
     @State private var message: String?
+    @State private var colima = DashboardColima()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -26,12 +27,13 @@ struct MenuBarContent: View {
                 // A compulsory update: no container actions until it is installed.
                 requiredRow(required)
             } else if state.client == nil {
-                notInstalled
+                if state.colimaRunning { colimaSection } else { notInstalled }
             } else if !serviceRunning {
-                serviceStopped
+                if state.colimaRunning { colimaSection } else { serviceStopped }
             } else {
                 usage
                 containerList
+                if state.colimaRunning { colimaSection }
             }
 
             if let message {
@@ -88,8 +90,10 @@ struct MenuBarContent: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 6)
+            if (state.client != nil || state.colimaRunning), updates.required == nil {
+                Pill(state.runtimeStatus.isRunning ? "Running" : "Stopped", tint: state.runtimeStatus.isRunning ? DS.running : DS.stopped)
+            }
             if state.client != nil, updates.required == nil {
-                Pill(serviceRunning ? "Running" : "Stopped", tint: serviceRunning ? DS.running : DS.stopped)
                 if serviceBusy {
                     ProgressView().controlSize(.small)
                 } else {
@@ -106,12 +110,47 @@ struct MenuBarContent: View {
     }
 
     private var statusLine: String {
-        guard state.client != nil else { return "Not set up yet" }
-        guard serviceRunning else { return "Service is stopped" }
+        if state.client == nil { return state.colimaRunning ? "Colima running" : "Not set up yet" }
+        guard serviceRunning else { return state.colimaRunning ? "Colima running, service stopped" : "Service is stopped" }
         let total = services.containers.count
         let running = runningContainers.count
         if total == 0 { return "No containers yet" }
         return "\(running) of \(total) containers running"
+    }
+
+    /// Colima next to Apple's containers: its VM and what runs in it.
+    private var colimaSection: some View {
+        let summary = colima.summary
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                DeckIcon(.colima, size: 13, color: DS.accent)
+                Text("Colima").font(.headline)
+                Pill("Running", tint: DS.running)
+                Spacer(minLength: 6)
+                Button("Open") {
+                    state.selection = .colima
+                    openMainWindow()
+                }
+                .controlSize(.small)
+            }
+            if let summary {
+                let count = summary.containersRunning
+                Text(summary.containersTotal == 0
+                     ? "No containers yet"
+                     : "\(count) of \(summary.containersTotal) container\(summary.containersTotal == 1 ? "" : "s") running")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                ForEach(summary.running.prefix(5)) { container in
+                    HStack(spacing: 8) {
+                        Circle().fill(DS.running).frame(width: 6, height: 6)
+                        Text(container.name).font(.callout).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text(container.image).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+        }
+        .task { await colima.load() }
     }
 
     private var notInstalled: some View {

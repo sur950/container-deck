@@ -541,7 +541,7 @@ final class DomainsShareProvidersTests: XCTestCase {
         }
         let pids = [fakes.pid("ngrok.pid"), fakes.pid("ts/pid"), fakes.pid("cloudflared.pid")].compactMap { $0 }
         XCTAssertEqual(pids.count, 3)
-        parent.waitUntilExit()
+        try await FakeShareTools.waitForExit(parent)
         for pid in pids { try await fakes.waitUntilDead(pid, timeout: 10) }
         try await fakes.waitUntilGone("ts/fg-443")
         for session in [a, b, c] {
@@ -694,6 +694,15 @@ final class FakeShareTools: @unchecked Sendable {
     }
 
     static func isAlive(_ pid: Int32) -> Bool { kill(pid, 0) == 0 }
+
+    /// Waits for a child process by polling. `Process.waitUntilExit()` spins the run loop of the
+    /// calling thread, and on a Swift concurrency thread nothing wakes that loop when the child
+    /// is already gone, so it could wait forever. This one always ends.
+    static func waitForExit(_ process: Process, timeout: TimeInterval = 15) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while process.isRunning && Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertFalse(process.isRunning, "the stand-in app process did not exit within \(Int(timeout)) seconds")
+    }
 
     func waitUntilDead(_ pid: Int32, timeout: TimeInterval = 8) async throws {
         let deadline = Date().addingTimeInterval(timeout)

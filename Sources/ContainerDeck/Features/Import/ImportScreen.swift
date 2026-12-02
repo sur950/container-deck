@@ -259,7 +259,7 @@ struct ImportScreen: View {
             EmptyState(
                 icon: .importEngines,
                 title: "No other engines found",
-                message: "\(AppConfig.appName) looks for Docker Desktop, OrbStack, Rancher Desktop, Podman and Colima. None are on this Mac.",
+                message: "\(AppConfig.appName) looks for Docker Desktop, OrbStack, Rancher Desktop and Podman. None are on this Mac.",
                 actionTitle: "Scan Again"
             ) {
                 Task { await store.scan(client: state.client) }

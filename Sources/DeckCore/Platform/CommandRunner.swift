@@ -36,7 +36,26 @@ public extension CommandRunning {
 
 /// Real runner built on Foundation's Process.
 public struct ProcessRunner: CommandRunning {
-    public init() {}
+    /// Folders added to the end of PATH for every command this runner starts.
+    public let extraPath: [String]
+
+    /// Where Homebrew puts tools. An app opened from Finder or the Dock gets a short PATH
+    /// without them, so tools that start other tools (Colima starts `limactl`) fail to find them.
+    public static let homebrewPath = ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin"]
+
+    public init(extraPath: [String] = []) {
+        self.extraPath = extraPath
+    }
+
+    /// `base` with `extraPath` folders appended to PATH when they are not in it yet. Pure, tested.
+    public static func environment(base: [String: String], extraPath: [String]) -> [String: String] {
+        guard !extraPath.isEmpty else { return base }
+        var environment = base
+        let current = (base["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin").split(separator: ":").map(String.init)
+        let missing = extraPath.filter { !current.contains($0) }
+        environment["PATH"] = (current + missing).joined(separator: ":")
+        return environment
+    }
 
     public func run(_ executable: String, _ arguments: [String], stdin: Data?) async throws -> CommandResult {
         try await withCheckedThrowingContinuation { continuation in
@@ -44,6 +63,9 @@ public struct ProcessRunner: CommandRunning {
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: executable)
                 process.arguments = arguments
+                if !extraPath.isEmpty {
+                    process.environment = Self.environment(base: ProcessInfo.processInfo.environment, extraPath: extraPath)
+                }
 
                 let outPipe = Pipe()
                 let errPipe = Pipe()

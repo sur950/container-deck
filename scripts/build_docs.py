@@ -43,6 +43,7 @@ SITE_URL = "https://sur950.github.io/container-deck/"
 GUIDES = [
     ("docs/COMPOSE.md", "compose", "Coming from Docker Compose"),
     ("docs/DOCKER.md", "docker", "Docker commands"),
+    ("docs/COLIMA.md", "colima", "Colima"),
     ("docs/DOMAINS.md", "domains", "Domains and sharing"),
     ("docs/ARCHITECTURE.md", "architecture", "Architecture"),
     ("docs/DEVELOPMENT.md", "development", "Development"),

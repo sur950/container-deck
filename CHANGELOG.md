@@ -2,6 +2,28 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.4] - 2026-12-02
+
+### Added
+
+- **Setup counts Colima.** The warning banner, the sidebar status, Settings and the menu bar panel treat a running Colima VM like a running container service. Either one is enough: with Colima up there is no setup warning, and the guide does not open by itself. The menu bar panel lists what runs in Colima.
+- **Dashboard All view:** Apple container and Colima side by side, with one set of tiles.
+- **Update All** in Settings, Components installs every available update one after the other, after one question. Apple container goes last. A tool that fails is skipped and the rest go on, and a summary says what worked and what did not.
+- **Install Colima with its commands:** `docker`, `docker compose`, `docker-compose` and `docker buildx` come with it. Uninstall still removes Colima alone.
+
+### Changed
+
+- Colima is no longer an Import source, since it has its own screen.
+- Builds moved into the Workloads section, so the Build section is gone.
+- Colima has its own sidebar icon, apart from Kubernetes.
+- The website and the Docker guide point to Colima, with a new Colima guide.
+
+### Fixed
+
+- Cmd+Q and Quit end the app completely. The windows close, the Dock icon goes and the menu bar icon is hidden at once, then the app exits. Closing a window with Cmd+W or the red button only closes it and keeps the menu bar icon.
+- Quit now ends the process after 4 seconds with a hard exit, so a stuck shutdown step can not leave the app running in the Dock. The 1.2.3 safeguard used a normal exit, which could wait on the same stuck step.
+- Colima failed to start from the app with "limactl: executable file not found in $PATH". An app opened from the Dock has a short PATH without Homebrew, so Colima could not find its helper. Commands for Colima now run with the Homebrew folders on PATH.
+
 ## [1.2.3] - 2026-12-01
 
 ### Added
@@ -137,6 +159,8 @@ First public release. Requires macOS 15 or later on Apple silicon. Tested with A
 - **Install** with the installer package (one `curl` command) or the disk image from GitHub Releases.
 - **Docker habits:** a `docker` compatibility command and shell aliases, described in docs/DOCKER.md.
 
+[1.2.4]: https://github.com/sur950/container-deck/releases/tag/v1.2.4
+[1.2.3]: https://github.com/sur950/container-deck/releases/tag/v1.2.3
 [1.2.2]: https://github.com/sur950/container-deck/releases/tag/v1.2.2
 [1.2.1]: https://github.com/sur950/container-deck/releases/tag/v1.2.1
 [1.1.1]: https://github.com/sur950/container-deck/releases/tag/v1.1.1

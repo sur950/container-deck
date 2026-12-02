@@ -84,7 +84,7 @@ The Swift package has two targets and two test targets.
 | `Live/` | Pure helpers for live data: `PollSequencer`, `ListDiff`, `SubscriptionSet`, `StableOrder`, container grouping, stats math. |
 | `Setup/` | First run checks and the platform installer. |
 | `Compose/` | Compose file discovery, interpolation, parsing, planning and running. Shared by the app and the `container compose` CLI plugin (`Sources/ContainerCompose`). Supported keys and CLI usage are in [COMPOSE.md](COMPOSE.md). |
-| `Engines/` | Import from Docker Desktop, OrbStack, Rancher Desktop, Podman and Colima. |
+| `Engines/` | Import from Docker Desktop, OrbStack, Rancher Desktop and Podman. |
 | `Colima/` | Colima through its own `colima` command and the Docker Engine API on its socket: VMs, containers, images, volumes, networks, cleanup, resize and the Homebrew install. Pure parsers, tested. See [COLIMA.md](COLIMA.md). |
 | `Release/` | Update checking, download, signature and certificate checks, the install script, and the rule for compulsory updates (`UpdateRequirement.swift`). |
 | `Domains/` | Local HTTPS proxy, certificate authority, alias DNS responder, port redirect and tunnels. |
@@ -253,7 +253,7 @@ Under `swift run` there is no app bundle, so notifications, the login item and d
 
 ## Engine import
 
-Engine import brings images from Docker Desktop, OrbStack, Rancher Desktop, Podman and Colima into Apple's container platform. The code is in `DeckCore/Engines/` and `Features/Import/`.
+Engine import brings images from Docker Desktop, OrbStack, Rancher Desktop and Podman into Apple's container platform. The code is in `DeckCore/Engines/` and `Features/Import/`.
 
 Images that came from a registry are pulled again with `container image pull`. That is fast, keeps every platform variant and needs no other engine running. Local builds, and pulls that fail, are exported from the engine (Docker API `/images/get`, `nerdctl save` or `podman save`), converted to an OCI layout archive by `OCIArchive`, and loaded with `container image load`.
 

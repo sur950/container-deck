@@ -29,12 +29,12 @@ extension DashboardView {
         .help("Show Apple container, Colima, or both")
     }
 
-    /// The Colima VM, with start and stop, for the Colima view.
-    var colimaCard: some View {
+    /// The Colima VM. `compact` is the smaller one beside the Apple card in the All view.
+    func colimaCard(compact: Bool = false) -> some View {
         let summary = colima.summary
         return Card {
-            HStack(alignment: .center, spacing: 16) {
-                IconBadge(.colima, size: 40)
+            HStack(alignment: .center, spacing: compact ? 12 : 16) {
+                IconBadge(.colima, size: compact ? 36 : 40)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(summary?.profileTitle ?? "Colima").font(.headline)
@@ -49,7 +49,7 @@ extension DashboardView {
                         .foregroundStyle(DS.textSecondary)
                 }
                 Spacer(minLength: 12)
-                Button { state.selection = .colima } label: { DeckLabel("Open Colima", icon: .colima) }
+                Button { state.selection = .colima } label: { DeckLabel(compact ? "Open" : "Open Colima", icon: .colima) }
                     .controlSize(.large)
             }
         }

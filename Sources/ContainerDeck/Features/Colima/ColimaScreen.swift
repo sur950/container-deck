@@ -15,6 +15,8 @@ struct ColimaScreen: View {
             .navigationTitle("Colima")
             .toolbar { toolbarContent }
             .task { await store.reload() }
+            // The banner at the top of the window hides while a Colima VM runs.
+            .onChange(of: store.isRunning) { _, running in state.colimaRunning = running }
             .autoRefresh { if !store.isBusy { await store.reload() } }
             .sheet(item: $sheet) { item in
                 sheetView(item)
@@ -60,7 +62,7 @@ struct ColimaScreen: View {
             icon: .colima,
             title: "Colima is not installed",
             message: store.canInstall
-                ? "Colima runs Docker containers in a Linux VM. Container Deck installs it with Homebrew, together with the docker command."
+                ? "Colima runs Docker containers in a Linux VM. Container Deck installs it with Homebrew, together with docker, docker compose and buildx."
                 : "Colima needs Homebrew. Install Homebrew from brew.sh, then come back.",
             actionTitle: store.canInstall ? "Install Colima" : nil
         ) {

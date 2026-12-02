@@ -36,7 +36,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .containers: return "shippingbox"
         case .compose: return "square.stack.3d.up"
         case .machines: return "desktopcomputer"
-        case .colima: return "cube.transparent"
+        case .colima: return "macmini"
         case .images: return "square.3.layers.3d"
         case .volumes: return "externaldrive"
         case .networks: return "network"
@@ -97,7 +97,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .images: return "Pull, build, tag and clean up images. Search Docker Hub and your registries."
         case .volumes: return "Create, browse and clean up volumes."
         case .networks: return "Create and manage container networks."
-        case .importEngines: return "Bring images over from Docker Desktop, OrbStack, Rancher, Podman and Colima."
+        case .importEngines: return "Bring images over from Docker Desktop, OrbStack, Rancher and Podman."
         case .builds: return "Every image build with its log, time and result."
         case .kubernetes: return "Local Kubernetes clusters on Apple's container platform."
         case .aiModels: return "Run local AI models and find the ones already on this Mac."
@@ -128,7 +128,7 @@ struct RootView: View {
                 .navigationSplitViewColumnWidth(min: 210, ideal: 230)
         } detail: {
             VStack(spacing: 0) {
-                if !state.report.checks.isEmpty, let issue = state.report.firstIssue {
+                if let issue = state.report.bannerIssue(colimaRunning: state.colimaRunning) {
                     HealthBanner(issue: issue)
                 }
                 VersionNoticeBanner()
@@ -233,8 +233,7 @@ struct SidebarView: View {
 
     private static let groups: [SidebarGroup] = [
         SidebarGroup(id: "home", title: nil, items: [.dashboard]),
-        SidebarGroup(id: "workloads", title: "Workloads", items: [.containers, .compose, .machines, .colima, .kubernetes]),
-        SidebarGroup(id: "build", title: "Build", items: [.builds]),
+        SidebarGroup(id: "workloads", title: "Workloads", items: [.containers, .compose, .machines, .colima, .kubernetes, .builds]),
         SidebarGroup(id: "ai", title: "AI", items: [.aiModels, .sandboxes, .agents]),
         SidebarGroup(id: "resources", title: "Resources", items: [.images, .volumes, .networks, .domains]),
         SidebarGroup(id: "move", title: "Move in", items: [.importEngines]),
@@ -341,16 +340,14 @@ struct SidebarView: View {
         .padding(10)
     }
 
-    private var serviceText: String {
-        if state.report.checks.isEmpty { return "Checking your Mac" }
-        if state.report.cliPath == nil { return "Not set up yet" }
-        return state.report.serviceRunning ? "Service running" : "Service stopped"
-    }
+    private var serviceText: String { state.runtimeStatus.text }
 
     private var serviceColor: Color {
-        if state.report.checks.isEmpty { return DS.stopped }
-        if state.report.cliPath == nil { return DS.warning }
-        return state.report.serviceRunning ? DS.running : DS.stopped
+        switch state.runtimeStatus.level {
+        case .running: return DS.running
+        case .notSetUp: return DS.warning
+        case .checking, .stopped: return DS.stopped
+        }
     }
 }
 

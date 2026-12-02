@@ -19,7 +19,9 @@ Every removal asks first. Clean Up says how much space it freed.
 
 ## Install and remove
 
-Container Deck installs Colima and the `docker` command with Homebrew (`brew install colima docker`) and updates it with `brew upgrade colima`. Uninstall asks whether to keep or delete the VMs. Deleting them removes the images and volumes inside. The `docker` command stays installed because other tools use it.
+Container Deck installs Colima together with the commands that go with it: `docker`, `docker compose` (and the older `docker-compose`) and `docker buildx`. That is `brew install colima docker docker-compose docker-buildx`, and Lima, which Colima runs on, comes as a dependency. If `docker compose` is not found afterwards, the Homebrew plugin folder is added to `~/.docker/config.json`, and every other setting in that file is kept. Update runs `brew upgrade colima`.
+
+Uninstall removes Colima alone and asks whether to keep or delete the VMs. Deleting them removes the images and volumes inside. The docker commands stay installed because other tools use them.
 
 Only real Colima installs are used (`/opt/homebrew/bin/colima` or `/usr/local/bin/colima`). A wrapper script in `~/.local/bin` is ignored on purpose.
 

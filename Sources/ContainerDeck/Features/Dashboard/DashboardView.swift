@@ -35,12 +35,26 @@ struct DashboardView: View {
             if colima.isInstalled {
                 runtimePicker
             }
-            if runtime.showsApple {
-                platformCard
+            switch runtime {
+            case .apple:
+                platformCard()
                     .id("dash-top")
-            } else {
-                colimaCard
+            case .colima:
+                colimaCard()
                     .id("dash-top")
+            case .all:
+                // Both runtimes next to each other, the same size, so the view reads as one overview.
+                if contentWidth >= Self.twoColumnWidth {
+                    EqualHeightRow {
+                        platformCard(compact: true)
+                        colimaCard(compact: true)
+                    }
+                    .id("dash-top")
+                } else {
+                    platformCard(compact: true)
+                        .id("dash-top")
+                    colimaCard(compact: true)
+                }
             }
             if runtime.showsApple {
                 ComponentsNotice()
@@ -65,9 +79,17 @@ struct DashboardView: View {
                     networkCard
                     diskActivityCard
                 }
-                runningCard
+                if runtime == .all, contentWidth >= Self.twoColumnWidth {
+                    EqualHeightRow {
+                        runningCard
+                        colimaRunningCard
+                    }
+                } else {
+                    runningCard
+                    if runtime == .all { colimaRunningCard }
+                }
             }
-            if runtime.showsColima {
+            if runtime == .colima {
                 colimaRunningCard
             }
             if runtime.showsApple {
@@ -120,8 +142,8 @@ struct DashboardView: View {
             FreeUpSpaceSheet(usage: model.usage)
         }
         .task { StatsHistoryRecorder.shared.start() }
-        .task { await colima.load() }
-        .autoRefresh(every: 10) { await colima.load() }
+        .task { await colima.load(); state.colimaRunning = colima.summary?.isRunning == true }
+        .autoRefresh(every: 10) { await colima.load(); state.colimaRunning = colima.summary?.isRunning == true }
         .onDeckDebugCommand { name, value in
             switch name {
             case "dash-range": rangeRaw = value
@@ -139,29 +161,53 @@ struct DashboardView: View {
 
     // MARK: Platform
 
-    private var platformCard: some View {
+    private func platformCard(compact: Bool = false) -> some View {
         Card {
-            HStack(alignment: .center, spacing: 16) {
-                LogoBadge(size: 48)
-                VStack(alignment: .leading, spacing: 4) {
+            if compact {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .center, spacing: 12) {
+                        LogoBadge(size: 36)
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 8) {
+                                Text("Apple container").font(.headline)
+                                serviceBadge
+                            }
+                            Text(versionLine)
+                                .font(.callout)
+                                .foregroundStyle(DS.textSecondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        serviceControl
+                    }
                     HStack(spacing: 8) {
-                        Text("Container platform").font(.headline)
-                        serviceBadge
                         ContainerUpdateTag()
                         KernelUpdateTag()
                     }
-                    Text(versionLine)
-                        .font(.callout)
-                        .foregroundStyle(DS.textSecondary)
-                    if let path = state.report.cliPath {
-                        Text(path)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(DS.textTertiary)
-                            .textSelection(.enabled)
-                    }
                 }
-                Spacer(minLength: 12)
-                serviceControl
+            } else {
+                HStack(alignment: .center, spacing: 16) {
+                    LogoBadge(size: 48)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text("Container platform").font(.headline)
+                            serviceBadge
+                            ContainerUpdateTag()
+                            KernelUpdateTag()
+                        }
+                        Text(versionLine)
+                            .font(.callout)
+                            .foregroundStyle(DS.textSecondary)
+                        if let path = state.report.cliPath {
+                            Text(path)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(DS.textTertiary)
+                                .textSelection(.enabled)
+                        }
+                    }
+                    Spacer(minLength: 12)
+                    serviceControl
+                }
             }
         }
     }
@@ -215,7 +261,7 @@ struct DashboardView: View {
     private var tileCount: Int {
         switch runtime {
         case .apple: return 6
-        case .all: return 7
+        case .all: return 6
         case .colima: return 4
         }
     }
@@ -231,16 +277,28 @@ struct DashboardView: View {
         let ready = state.client != nil
         let counts = model.counts
         return LazyVGrid(columns: tileColumns, spacing: 12) {
-            if runtime.showsColima { colimaTiles }
+            if runtime == .colima { colimaTiles }
             if runtime.showsApple {
             tileButton(.containers) {
-                MetricTile(
-                    title: "Containers",
-                    value: ready ? DashboardCounts.count(counts.containersRunning) : "-",
-                    subtitle: ready ? counts.containersSubtitle : nil,
-                    icon: .containers,
-                    tint: DS.running
-                )
+                if runtime == .all, colima.summary?.isRunning == true {
+                    // One tile for both runtimes, with the split underneath.
+                    let colimaCount = colima.summary?.containersRunning ?? 0
+                    MetricTile(
+                        title: "Containers",
+                        value: DashboardCounts.count((ready ? counts.containersRunning : 0) + colimaCount),
+                        subtitle: "\(ready ? counts.containersRunning : 0) Apple, \(colimaCount) Colima",
+                        icon: .containers,
+                        tint: DS.running
+                    )
+                } else {
+                    MetricTile(
+                        title: "Containers",
+                        value: ready ? DashboardCounts.count(counts.containersRunning) : "-",
+                        subtitle: ready ? counts.containersSubtitle : nil,
+                        icon: .containers,
+                        tint: DS.running
+                    )
+                }
             }
             tileButton(.kubernetes) {
                 MetricTile(

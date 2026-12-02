@@ -51,6 +51,8 @@ final class ComponentsCenter {
     /// Row being re-checked before its update.
     private(set) var preparing: String?
     private(set) var run: Run?
+    /// Update All is working through the list.
+    private(set) var isUpdatingAll = false
     /// The sheet for `run` is up.
     var showRun = false
     /// The manual switch steps sheet.
@@ -221,6 +223,85 @@ final class ComponentsCenter {
         }
         if confirm, fresh.kind != .ollama, confirmPlan(plan, row: fresh) == nil { return }
         start(plan, row: fresh, checker: checker, containerPath: context.containerPath)
+    }
+
+    // MARK: Update all
+
+    /// Rows Update All would install: everything with an update the app can run itself.
+    /// Apple container goes last, because its update stops the container service.
+    var updatableRows: [ComponentInfo] {
+        let list = rows.filter(\.canUpdateInApp)
+        return list.filter { $0.kind != .container } + list.filter { $0.kind == .container }
+    }
+
+    /// Installs every available update, one after the other, after one question.
+    /// A tool that fails, or can not start its update, is skipped and the rest go on. The summary
+    /// says what worked and what did not.
+    func updateAll() async {
+        guard run?.isRunning != true, preparing == nil, !isUpdatingAll else { return }
+        let list = updatableRows
+        guard !list.isEmpty else {
+            state?.showToast("Everything is up to date.")
+            return
+        }
+        guard confirmUpdateAll(list) else { return }
+        isUpdatingAll = true
+        defer { isUpdatingAll = false }
+        var updated: [String] = []
+        var failed: [String] = []
+        for row in list {
+            await update(row, confirm: false)
+            // An update that started has a run for this row. One that did not start (the check
+            // failed, or there was nothing to install) is skipped and the rest go on.
+            guard run?.componentID == row.id else {
+                failed.append(row.name)
+                continue
+            }
+            if let task = runTask { await task.value }
+            switch run?.phase {
+            case .done: updated.append(row.name)
+            case .failed, .cancelled: failed.append(row.name)
+            default: break
+            }
+            if case .cancelled = run?.phase { break }
+        }
+        let summary = Self.updateAllSummary(updated: updated, failed: failed)
+        state?.showToast(summary, style: failed.isEmpty ? .success : .error)
+        if failed.isEmpty { showRun = false }
+        await check(force: true)
+    }
+
+    /// "Updated 3 tools." or "Updated 2. Could not update Ollama." Pure, tested.
+    nonisolated static func updateAllSummary(updated: [String], failed: [String]) -> String {
+        var parts: [String] = []
+        if !updated.isEmpty { parts.append(updated.count == 1 ? "Updated \(updated[0])." : "Updated \(updated.count) tools.") }
+        if !failed.isEmpty { parts.append("Could not update \(failed.joined(separator: ", ")).") }
+        return parts.isEmpty ? "Nothing was updated." : parts.joined(separator: " ")
+    }
+
+    private func confirmUpdateAll(_ list: [ComponentInfo]) -> Bool {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = list.count == 1 ? "Update \(list[0].name)?" : "Update \(list.count) tools?"
+        var text = list.map { row in
+            let version = [row.installed, row.target].compactMap { $0 }.joined(separator: " to ")
+            return version.isEmpty ? row.name : "\(row.name): \(version)"
+        }.joined(separator: "\n")
+        if list.contains(where: { $0.kind == .container }) {
+            let running = runningContainerNames()
+            text += "\n\nApple container stops the container service for a moment, last."
+            if !running.isEmpty {
+                text += " Running containers come back when it is done: \(running.prefix(6).joined(separator: ", "))."
+                alert.alertStyle = .warning
+            }
+        }
+        text += "\n\nThey update one after the other. You may be asked for your password."
+        alert.informativeText = text
+        let ok = alert.addButton(withTitle: "Update All")
+        ok.keyEquivalent = "\r"
+        let cancel = alert.addButton(withTitle: "Cancel")
+        cancel.keyEquivalent = "\u{1b}"
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     // MARK: Switching to the tested version

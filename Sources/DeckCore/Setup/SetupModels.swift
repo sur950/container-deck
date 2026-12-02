@@ -141,8 +141,9 @@ public struct SetupReport: Sendable, Equatable {
     /// Whether the guide should open by itself at launch.
     /// - First launch ever: yes, once, so people see what the app checks.
     /// - Later: only when something compulsory is broken (tool missing or too old, no kernel, unsupported Mac).
-    public static func shouldAutoOpenGuide(firstLaunch: Bool, report: SetupReport) -> Bool {
-        guard !report.checks.isEmpty else { return false }
+    /// A running Colima VM is a working runtime too, so the guide stays closed then.
+    public static func shouldAutoOpenGuide(firstLaunch: Bool, report: SetupReport, colimaRunning: Bool = false) -> Bool {
+        guard !report.checks.isEmpty, !colimaRunning else { return false }
         if firstLaunch { return true }
         return !report.blockingIssues.isEmpty
     }
@@ -150,6 +151,13 @@ public struct SetupReport: Sendable, Equatable {
     /// First required check that needs attention.
     public var firstIssue: SetupCheck? {
         requiredChecks.first { !$0.state.isPassing }
+    }
+
+    /// The issue for the banner at the top of the window. Either runtime is enough: when
+    /// Apple's container service or a Colima VM is running there is nothing to warn about.
+    public func bannerIssue(colimaRunning: Bool) -> SetupCheck? {
+        guard !checks.isEmpty, !serviceRunning, !colimaRunning else { return nil }
+        return firstIssue
     }
 
     public func check(_ id: CheckID) -> SetupCheck? {

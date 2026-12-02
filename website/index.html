@@ -323,7 +323,8 @@
 
         <ul class="mini-grid">
           <li class="reveal"><svg class="icon" aria-hidden="true"><use href="#i-menubar"/></svg><div><h3>Menu bar</h3><p>Service status, usage rings, and start and stop for each container. Opens at login if you like.</p></div></li>
-          <li class="reveal"><svg class="icon" aria-hidden="true"><use href="#i-import"/></svg><div><h3>Import</h3><p>Bring images over from Docker Desktop, OrbStack, Rancher Desktop, Podman and Colima, even when they are stopped.</p></div></li>
+          <li class="reveal"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg><div><h3>Colima</h3><p>Run Docker containers in a Colima VM next to Apple's, with images, volumes, networks, cleanup and resize. <a href="docs/colima.html">Read the guide</a>.</p></div></li>
+          <li class="reveal"><svg class="icon" aria-hidden="true"><use href="#i-import"/></svg><div><h3>Import</h3><p>Bring images over from Docker Desktop, OrbStack, Rancher Desktop and Podman, even when they are stopped.</p></div></li>
           <li class="reveal"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><div><h3>Notifications</h3><p>A stack that is up, a pull or build that finished, a container that stopped on its own.</p></div></li>
           <li class="reveal"><svg class="icon" aria-hidden="true"><use href="#i-columns"/></svg><div><h3>Logs window</h3><p>Logs from several containers side by side, with search.</p></div></li>
           <li class="reveal"><svg class="icon" aria-hidden="true"><use href="#i-folders"/></svg><div><h3>Organize</h3><p>Group by Compose project or label, act on many at once, export to tar, commit to an image.</p></div></li>
@@ -414,7 +415,7 @@
                 <img src="assets/img/tour-import-light-2000.webp" srcset="assets/img/tour-import-light-1000.webp 1000w, assets/img/tour-import-light-2000.webp 2000w" sizes="(min-width: 1100px) 984px, 92vw" width="2000" height="1340" loading="lazy" decoding="async" alt="Import with OrbStack and Rancher Desktop found on this Mac">
               </picture>
             </figure>
-            <p class="tab-caption">Finds Docker Desktop, OrbStack, Rancher Desktop, Podman and Colima, and loads images even while they are stopped.</p>
+            <p class="tab-caption">Finds Docker Desktop, OrbStack, Rancher Desktop and Podman, and loads images even while they are stopped.</p>
           </div>
         </div>
       </div>
@@ -607,7 +608,7 @@ shasum <span class="nb">-a</span> 256 <span class="nb">-c</span> ContainerDeck.d
         <div class="faq-list">
           <details>
             <summary><h3>Can it replace Docker Desktop?</h3></summary>
-            <div class="answer"><p>For a lot of daily work, yes: running images, Compose stacks, builds, volumes, networks and logs. Apple's platform is not a Docker engine, though. There is no Docker socket, and some Compose keys and Docker flags have no match yet. If a tool you depend on needs the Docker API, keep Docker for that tool. Import brings your images over when you are ready.</p></div>
+            <div class="answer"><p>For a lot of daily work, yes: running images, Compose stacks, builds, volumes, networks and logs. Apple's platform is not a Docker engine, though. There is no Docker socket, and some Compose keys and Docker flags have no match yet. If a tool you depend on needs the Docker API, run it on Colima, which Container Deck manages next to Apple's platform and which has a real Docker socket. Import brings your images over when you are ready.</p></div>
           </details>
           <details>
             <summary><h3>Can I keep typing docker commands?</h3></summary>
@@ -672,6 +673,7 @@ shasum <span class="nb">-a</span> 256 <span class="nb">-c</span> ContainerDeck.d
         <ul class="doc-grid">
           <li class="reveal"><a class="doc-card" href="docs/compose.html"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><span class="doc-text"><strong>Coming from Docker Compose</strong><span>Which keys, commands and flags work, and how several files merge.</span></span><svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
           <li class="reveal"><a class="doc-card" href="docs/docker.html"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg></span><span class="doc-text"><strong>Docker commands</strong><span>The <code>docker</code> command, shell aliases, and what still needs Docker.</span></span><svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
+          <li class="reveal"><a class="doc-card" href="docs/colima.html"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg></span><span class="doc-text"><strong>Colima</strong><span>Docker containers in a Colima VM: screens, cleanup, install and VM size.</span></span><svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
           <li class="reveal"><a class="doc-card" href="docs/domains.html"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span><span class="doc-text"><strong>Domains and sharing</strong><span>Local names, the HTTPS proxy, and sharing to the internet.</span></span><svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
           <li class="reveal"><a class="doc-card" href="docs/architecture.html"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg></span><span class="doc-text"><strong>Architecture</strong><span>The direct XPC client, the CLI fallback and the design system.</span></span><svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
           <li class="reveal"><a class="doc-card" href="docs/development.html"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-hammer"/></svg></span><span class="doc-text"><strong>Development</strong><span>Build, run and test the app, and the project layout.</span></span><svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
@@ -719,6 +721,7 @@ shasum <span class="nb">-a</span> 256 <span class="nb">-c</span> ContainerDeck.d
           <li><a href="https://github.com/sur950/container-deck/releases">Releases</a></li>
           <li><a href="docs/changelog.html">Changelog</a></li>
           <li><a href="docs/docker.html">Docker commands</a></li>
+          <li><a href="docs/colima.html">Colima</a></li>
           <li><a href="docs/compose.html">Compose guide</a></li>
         </ul>
       </nav>
