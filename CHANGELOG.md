@@ -2,7 +2,7 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.4] - 2026-12-02
 
 ### Added
 
@@ -16,6 +16,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Colima is no longer an Import source, since it has its own screen.
 - Builds moved into the Workloads section, so the Build section is gone.
 - Colima has its own sidebar icon, apart from Kubernetes.
+- The website and the Docker guide point to Colima, with a new Colima guide.
 
 ### Fixed
 
@@ -158,6 +159,8 @@ First public release. Requires macOS 15 or later on Apple silicon. Tested with A
 - **Install** with the installer package (one `curl` command) or the disk image from GitHub Releases.
 - **Docker habits:** a `docker` compatibility command and shell aliases, described in docs/DOCKER.md.
 
+[1.2.4]: https://github.com/sur950/container-deck/releases/tag/v1.2.4
+[1.2.3]: https://github.com/sur950/container-deck/releases/tag/v1.2.3
 [1.2.2]: https://github.com/sur950/container-deck/releases/tag/v1.2.2
 [1.2.1]: https://github.com/sur950/container-deck/releases/tag/v1.2.1
 [1.1.1]: https://github.com/sur950/container-deck/releases/tag/v1.1.1

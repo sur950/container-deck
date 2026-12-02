@@ -110,6 +110,8 @@ Some tools do not run the `docker` command at all. They talk to the Docker engin
 - Docker SDKs (docker-py, the Go client, dockerode)
 - Portainer, lazydocker, and other dashboards that read the API
 
+For these, run Docker on [Colima](COLIMA.md). It has a real Docker socket, and Container Deck manages it next to Apple's container platform.
+
 Use Container Deck or the `container` CLI directly for those workflows.
 
 ## Remove it
