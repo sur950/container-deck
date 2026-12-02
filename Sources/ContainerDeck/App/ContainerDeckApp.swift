@@ -28,6 +28,12 @@ struct ContainerDeckApp: App {
         .defaultSize(width: AppConfig.minimumWindowWidth, height: AppConfig.minimumWindowHeight)
         .defaultPosition(.center)
         .commands {
+            // Quit is its own command: Cmd+Q ends the app, with no windows and no icons left. Closing
+            // a window (Cmd+W or the red button) only closes it, and the menu bar icon stays.
+            CommandGroup(replacing: .appTermination) {
+                Button("Quit \(AppConfig.appName)") { NSApp.terminate(nil) }
+                    .keyboardShortcut("q", modifiers: .command)
+            }
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesCommand()
             }
@@ -129,7 +135,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Quit always goes through. The stop handlers that run on quit (tunnels, port forwards, a
     /// started engine) are bounded, but if one ever hangs on live state the app must still leave:
     /// after a short grace period the process exits on its own, off the main thread.
+    @MainActor
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        AppWindows.prepareToQuit()
         QuitWatchdog.arm()
         return .terminateNow
     }
@@ -156,6 +164,20 @@ enum AppWindows {
     /// Dock icon only while a window is open, unless the person hid it in Settings.
     static var wantsDockIcon: Bool {
         !UserDefaults.standard.bool(forKey: PrefKey.hideDockIcon)
+    }
+
+    /// Quitting leaves nothing on screen right away: windows closed, no Dock icon, no menu bar icon.
+    /// The stop steps that run after this can take a moment, and nobody should see the app during it.
+    static func prepareToQuit() {
+        for window in NSApp.windows {
+            // The menu bar icon lives in a status bar window of its own.
+            if String(describing: type(of: window)).contains("StatusBar") {
+                window.orderOut(nil)
+            } else if isRegular(window) {
+                window.orderOut(nil)
+            }
+        }
+        if NSApp.activationPolicy() != .accessory { NSApp.setActivationPolicy(.accessory) }
     }
 
     static func updatePolicy() {
@@ -261,7 +283,7 @@ enum MainWindowSize {
 /// `willTerminate` observer runs on the main thread. A hung one would leave the app open.
 enum QuitWatchdog {
     /// Seconds the app gets to finish its own shutdown. The slowest handler waits 3 seconds.
-    static let grace: TimeInterval = 5
+    static let grace: TimeInterval = 4
 
     static func arm() {
         NSLog("Container Deck: quit requested")

@@ -27,7 +27,18 @@ struct ComponentsSettings: View {
                             } label: {
                                 DeckLabel("Check Now", icon: .refresh)
                             }
-                            .disabled(center.isChecking)
+                            .disabled(center.isChecking || center.isUpdatingAll)
+                            let pending = center.updatableRows.count
+                            if pending > 0 || center.isUpdatingAll {
+                                Button {
+                                    Task { await center.updateAll() }
+                                } label: {
+                                    DeckLabel(center.isUpdatingAll ? "Updating…" : "Update All (\(pending))", icon: .download)
+                                }
+                                .deckPrimary()
+                                .disabled(center.isUpdatingAll || center.isChecking || center.run?.isRunning == true)
+                                .help("Install every available update, one after the other")
+                            }
                         }
                     }
                     Toggle("Check with app updates", isOn: $checkForUpdates)
